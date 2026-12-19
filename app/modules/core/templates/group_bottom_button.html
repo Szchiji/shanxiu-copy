@@ -1,0 +1,585 @@
+{% extends "base.html" %}
+{% from "components.html" import toast_notification, loading_spinner, feature_description %}
+{% block content %}
+{{ toast_notification() }}
+{{ loading_spinner() }}
+
+<style>
+    .buttons-card {
+        border-radius: 10px;
+        border: none;
+        box-shadow: var(--card-shadow);
+        transition: all 0.3s ease;
+        margin-bottom: 1.5rem;
+    }
+    
+    .button-row-container {
+        background: var(--bg-secondary);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+        border: 1px solid var(--border-color);
+    }
+    
+    .button-row-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+    }
+    
+    .button-row-title {
+        font-weight: 600;
+        color: #495057;
+        font-size: 0.9rem;
+    }
+    
+    .button-buttons-display {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+    
+    .button-badge {
+        display: inline-flex;
+        align-items: center;
+        background: var(--bg-secondary);
+        color: var(--text-primary);
+        border: 1px solid var(--border-color);
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-size: 0.875rem;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    
+    .button-badge:hover {
+        background: var(--bg-card-hover);
+    }
+    
+    .button-badge .btn-close {
+        margin-left: 8px;
+        font-size: 0.7rem;
+        opacity: 0.7;
+    }
+    
+    .button-badge .btn-close:hover {
+        opacity: 1;
+    }
+    
+    .add-button-to-row {
+        font-size: 0.875rem;
+        padding: 6px 12px;
+    }
+    
+    .add-row-button {
+        border: 2px dashed #6c757d;
+        background: transparent;
+        color: #6c757d;
+        padding: 12px;
+        border-radius: 8px;
+        width: 100%;
+        transition: all 0.3s;
+    }
+    
+    .add-row-button:hover {
+        border-color: #0d6efd;
+        color: #0d6efd;
+        background: var(--bg-secondary);
+    }
+</style>
+
+<div class="page-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-hand-pointer me-2"></i>群底部按钮</h4>
+            <p class="mb-0 opacity-75" style="font-size: 0.85rem;">自定义群组消息底部的快捷按钮菜单</p>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-success fw-bold" onclick="pushButtonsToGroup(event)" title="将按钮菜单推送到群组，所有群成员立即可见">
+                <i class="fa-solid fa-paper-plane me-2"></i>推送到群组
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Feature Description -->
+{% call feature_description('group_bottom_button') %}
+<ul>
+    <li><strong>群底部按钮：</strong>为群组设置自定义菜单按钮，方便群成员快速访问常用功能。</li>
+    <li><strong>按钮排列：</strong>按行分组显示，每行可包含多个按钮并排显示。</li>
+    <li><strong>输入提示：</strong>输入框提示是整份键盘的统一占位文字（显示在群输入框内），不是点击按钮后预填的内容。</li>
+    <li><strong>使用方法：</strong>配置完成后点击「推送到群组」，菜单键盘立即显示给所有群成员。</li>
+</ul>
+{% endcall %}
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="buttons-card card">
+            <div class="card-header bg-white fw-bold py-3">
+                <i class="fa-solid fa-keyboard me-2 text-primary"></i>底部按钮统一设置
+            </div>
+            <div class="card-body">
+                <label class="form-label fw-bold" for="group-input-placeholder">输入框提示文案</label>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="group-input-placeholder"
+                           value="{{ input_field_placeholder or '' }}" maxlength="255"
+                           placeholder="例如：请输入您的问题...">
+                    <button type="button" class="btn btn-primary" onclick="saveButtonSettings()">
+                        <i class="fa-solid fa-floppy-disk me-1"></i>保存统一设置
+                    </button>
+                </div>
+                <small class="text-muted">该文案应用于当前群组的整套底部按钮；留空则不显示输入框提示。</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="buttons-card card">
+            <div class="card-header bg-white fw-bold py-3">
+                <i class="fa-solid fa-list me-2 text-primary"></i>按钮列表
+            </div>
+            <div class="card-body">
+                <div id="buttonsContainer"></div>
+                <button type="button" class="btn add-row-button" onclick="addNewRow()">
+                    <i class="fa-solid fa-plus me-2"></i>新增一行按钮
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal fade" id="buttonModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa-solid fa-hand-pointer me-2"></i><span id="modalTitle">添加按钮</span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="button_id">
+                <input type="hidden" id="row_position">
+                <input type="hidden" id="button_order">
+                <div class="mb-3">
+                    <label class="form-label fw-bold">按钮文字</label>
+                    <input type="text" class="form-control" id="button_text" placeholder="例如：访问官网" required>
+                    <small class="text-muted">用户在群组键盘上看到的按钮文字</small>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">按钮类型</label>
+                    <select class="form-select" id="button_type">
+                        <option value="text">普通菜单按钮</option>
+                        <option value="mini_app">内置小程序（YYCJ）</option>
+                    </select>
+                    <small class="text-muted">群聊中的小程序按钮会引导用户私聊主机器人，再打开小程序。</small>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">按钮颜色</label>
+                    <select class="form-select" id="button_style">
+                        <option value="">默认</option>
+                        <option value="primary">蓝色</option>
+                        <option value="danger">红色</option>
+                        <option value="success">绿色</option>
+                    </select>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="is_active" checked>
+                    <label class="form-check-label fw-bold">启用按钮</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveButton()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let buttonModal;
+let buttonsData = JSON.parse({{ buttons_json|tojson }});
+
+document.addEventListener('DOMContentLoaded', function() {
+    buttonModal = new bootstrap.Modal(document.getElementById('buttonModal'));
+    renderButtons();
+});
+
+function renderButtons() {
+    const container = document.getElementById('buttonsContainer');
+    
+    if (buttonsData.length === 0) {
+        container.innerHTML = '<div class="text-muted small text-center py-3">暂无按钮，点击"新增一行按钮"开始添加</div>';
+        return;
+    }
+    
+    // Group buttons by row
+    const buttonsByRow = {};
+    buttonsData.forEach(button => {
+        if (!buttonsByRow[button.row_position]) {
+            buttonsByRow[button.row_position] = [];
+        }
+        buttonsByRow[button.row_position].push(button);
+    });
+    
+    // Sort buttons within each row by order
+    Object.keys(buttonsByRow).forEach(row => {
+        buttonsByRow[row].sort((a, b) => a.button_order - b.button_order);
+    });
+    
+    // Get sorted row indices
+    const rows = Object.keys(buttonsByRow).map(r => parseInt(r)).sort((a, b) => a - b);
+    
+    container.innerHTML = rows.map((rowIndex, displayIndex) => {
+        const buttonsHtml = buttonsByRow[rowIndex].map((btn, btnIdx) => {
+            const statusBadge = btn.is_active ? '<i class="fa-solid fa-check-circle text-success ms-1" title="已启用"></i>' : '<i class="fa-solid fa-times-circle text-secondary ms-1" title="已禁用"></i>';
+            return `
+                <span class="button-badge" onclick="editButton(${btn.id})">
+                    ${btn.button_text || '(未命名)'}
+                    ${statusBadge}
+                    <button type="button" class="btn-close btn-close-white" onclick="event.stopPropagation(); deleteButton(${btn.id})"></button>
+                </span>
+            `;
+        }).join('');
+        
+        return `
+            <div class="button-row-container">
+                <div class="button-row-header">
+                    <span class="button-row-title">第 ${displayIndex + 1} 行</span>
+                    <div class="d-flex gap-2 align-items-center">
+                        ${displayIndex > 0 ? `<button type="button" class="btn btn-sm btn-outline-secondary" onclick="moveRowUp(${rowIndex})" title="上移"><i class="fa-solid fa-arrow-up"></i></button>` : ''}
+                        ${displayIndex < rows.length - 1 ? `<button type="button" class="btn btn-sm btn-outline-secondary" onclick="moveRowDown(${rowIndex})" title="下移"><i class="fa-solid fa-arrow-down"></i></button>` : ''}
+                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteRow(${rowIndex})" title="删除行"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                </div>
+                <div class="button-buttons-display">
+                    ${buttonsHtml}
+                    <button type="button" class="btn btn-sm btn-primary add-button-to-row" onclick="addButtonToRow(${rowIndex})" title="本行新增按钮" aria-label="本行新增按钮">
+                        <i class="fa-solid fa-plus"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function addNewRow() {
+    // Find the next available row index
+    const maxRow = buttonsData.length > 0 ? Math.max(...buttonsData.map(b => b.row_position)) : -1;
+    const newRow = maxRow + 1;
+    
+    // Open modal for new button in new row
+    addButtonToRow(newRow);
+}
+
+function addButtonToRow(rowIndex) {
+    // Open modal to add new button to specific row
+    document.getElementById('modalTitle').textContent = `第 ${rowIndex + 1} 行新增按钮`;
+    document.getElementById('button_id').value = '';
+    document.getElementById('button_text').value = '';
+    document.getElementById('button_type').value = 'text';
+    document.getElementById('button_style').value = '';
+    document.getElementById('is_active').checked = true;
+    
+    // Calculate button order for this row
+    const buttonsInRow = buttonsData.filter(b => b.row_position === rowIndex);
+    const buttonOrder = buttonsInRow.length;
+    
+    document.getElementById('row_position').value = rowIndex;
+    document.getElementById('button_order').value = buttonOrder;
+    
+    buttonModal.show();
+}
+
+function editButton(id) {
+    const button = buttonsData.find(b => b.id === id);
+    if (!button) return;
+    
+    document.getElementById('modalTitle').textContent = '编辑按钮';
+    document.getElementById('button_id').value = id;
+    document.getElementById('button_text').value = button.button_text || '';
+    document.getElementById('button_type').value = button.button_type || 'text';
+    document.getElementById('button_style').value = button.button_style || '';
+    document.getElementById('is_active').checked = button.is_active;
+    document.getElementById('row_position').value = button.row_position || 0;
+    document.getElementById('button_order').value = button.button_order || 0;
+    
+    buttonModal.show();
+}
+
+function saveButtonSettings() {
+    fetch('/core/api/save_group_bottom_button_settings', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            group_id: {{ group.id }},
+            input_field_placeholder: document.getElementById('group-input-placeholder').value.trim()
+        })
+    })
+    .then(res => res.json())
+    .then(result => {
+        if (result.status === 'ok') showToast('统一提示文案已保存！', 'success');
+        else alert('❌ ' + (result.msg || '保存失败'));
+    })
+    .catch(err => {
+        console.error(err);
+        showToast('网络错误', 'error');
+    });
+}
+
+function saveButton() {
+    const buttonText = document.getElementById('button_text').value.trim();
+    
+    if (!buttonText) {
+        alert('请输入按钮文字');
+        return;
+    }
+    
+    const data = {
+        group_id: {{ group.id }},
+        id: document.getElementById('button_id').value || null,
+        button_text: buttonText,
+        button_type: document.getElementById('button_type').value,
+        button_style: document.getElementById('button_style').value,
+        row_position: parseInt(document.getElementById('row_position').value) || 0,
+        button_order: parseInt(document.getElementById('button_order').value) || 0,
+        is_active: document.getElementById('is_active').checked
+    };
+    
+    fetch('/core/api/save_group_bottom_button', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(res => res.json())
+    .then(result => {
+        if (result.status === 'ok') {
+            showToast('保存成功！', 'success');
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            alert('❌ ' + (result.msg || '保存失败'));
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        showToast('网络错误', 'error');
+    });
+}
+
+function deleteButton(id) {
+    if (!confirm('确定要删除这个按钮吗？')) return;
+    
+    fetch('/core/api/delete_group_bottom_button', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({id: id})
+    })
+    .then(res => res.json())
+    .then(result => {
+        if (result.status === 'ok') {
+            showToast('删除成功！', 'success');
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            alert('❌ ' + (result.msg || '删除失败'));
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        showToast('网络错误', 'error');
+    });
+}
+
+function deleteRow(rowIndex) {
+    if (!confirm('确定要删除这一行的所有按钮吗？')) return;
+    
+    const buttonsInRow = buttonsData.filter(b => b.row_position === rowIndex);
+    
+    // Delete all buttons in this row
+    Promise.all(buttonsInRow.map(btn => 
+        fetch('/core/api/delete_group_bottom_button', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id: btn.id})
+        })
+    ))
+    .then(() => {
+        showToast('删除成功！', 'success');
+        setTimeout(() => location.reload(), 1000);
+    })
+    .catch(err => {
+        console.error(err);
+        showToast('网络错误', 'error');
+    });
+}
+
+function moveRowUp(rowIndex) {
+    if (rowIndex === 0) return;
+    
+    const buttonsInCurrentRow = buttonsData.filter(b => b.row_position === rowIndex);
+    const buttonsInPrevRow = buttonsData.filter(b => b.row_position === rowIndex - 1);
+    
+    // Swap row positions
+    Promise.all([
+        ...buttonsInCurrentRow.map(btn => 
+            fetch('/core/api/save_group_bottom_button', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    group_id: {{ group.id }},
+                    id: btn.id,
+                    button_text: btn.button_text,
+                    button_type: btn.button_type || 'text',
+                    button_style: btn.button_style || '',
+                    row_position: rowIndex - 1,
+                    button_order: btn.button_order,
+                    button_style: btn.button_style || '',
+                    input_field_placeholder: btn.input_field_placeholder,
+                    is_active: btn.is_active
+                })
+            })
+        ),
+        ...buttonsInPrevRow.map(btn => 
+            fetch('/core/api/save_group_bottom_button', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    group_id: {{ group.id }},
+                    id: btn.id,
+                    button_text: btn.button_text,
+                    button_type: btn.button_type || 'text',
+                    row_position: rowIndex,
+                    button_order: btn.button_order,
+                    button_style: btn.button_style || '',
+                    input_field_placeholder: btn.input_field_placeholder,
+                    is_active: btn.is_active
+                })
+            })
+        )
+    ])
+    .then(() => location.reload())
+    .catch(err => {
+        console.error(err);
+        showToast('网络错误', 'error');
+    });
+}
+
+function moveRowDown(rowIndex) {
+    const maxRow = Math.max(...buttonsData.map(b => b.row_position), -1);
+    if (rowIndex >= maxRow) return;
+    
+    const buttonsInCurrentRow = buttonsData.filter(b => b.row_position === rowIndex);
+    const buttonsInNextRow = buttonsData.filter(b => b.row_position === rowIndex + 1);
+    
+    // Swap row positions
+    Promise.all([
+        ...buttonsInCurrentRow.map(btn => 
+            fetch('/core/api/save_group_bottom_button', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    group_id: {{ group.id }},
+                    id: btn.id,
+                    button_text: btn.button_text,
+                    button_type: btn.button_type || 'text',
+                    row_position: rowIndex + 1,
+                    button_order: btn.button_order,
+                    button_style: btn.button_style || '',
+                    input_field_placeholder: btn.input_field_placeholder,
+                    is_active: btn.is_active
+                })
+            })
+        ),
+        ...buttonsInNextRow.map(btn => 
+            fetch('/core/api/save_group_bottom_button', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    group_id: {{ group.id }},
+                    id: btn.id,
+                    button_text: btn.button_text,
+                    button_type: btn.button_type || 'text',
+                    row_position: rowIndex,
+                    button_order: btn.button_order,
+                    button_style: btn.button_style || '',
+                    input_field_placeholder: btn.input_field_placeholder,
+                    is_active: btn.is_active
+                })
+            })
+        )
+    ])
+    .then(() => location.reload())
+    .catch(err => {
+        console.error(err);
+        showToast('网络错误', 'error');
+    });
+}
+
+function pushButtonsToGroup(event) {
+    if (!confirm('确定要将当前按钮配置推送到群组作为菜单键盘吗？')) return;
+    
+    // Disable button and show loading state
+    const pushBtn = event.target.closest('button');
+    const originalHTML = pushBtn.innerHTML;
+    pushBtn.disabled = true;
+    pushBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i>推送中...';
+    
+    fetch('/core/api/push_group_bottom_buttons', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({group_id: {{ group.id }}})
+    })
+    .then(res => res.json())
+    .then(result => {
+        if (result.status === 'ok') {
+            // Show success feedback
+            pushBtn.innerHTML = '<i class="fa-solid fa-check me-2"></i>推送成功！';
+            
+            // Show alert
+            alert('✅ ' + (result.msg || '按钮已成功推送到群组！'));
+            
+            // Reset button after delay
+            setTimeout(() => {
+                pushBtn.innerHTML = originalHTML;
+                pushBtn.disabled = false;
+            }, 2000);
+        } else {
+            // Show error feedback
+            pushBtn.innerHTML = '<i class="fa-solid fa-xmark me-2"></i>推送失败';
+            pushBtn.classList.remove('btn-success');
+            pushBtn.classList.add('btn-danger');
+            
+            alert('❌ ' + (result.msg || '推送失败'));
+            
+            // Reset button after delay
+            setTimeout(() => {
+                pushBtn.innerHTML = originalHTML;
+                pushBtn.classList.remove('btn-danger');
+                pushBtn.classList.add('btn-success');
+                pushBtn.disabled = false;
+            }, 2000);
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        
+        // Show error feedback
+        pushBtn.innerHTML = '<i class="fa-solid fa-xmark me-2"></i>网络错误';
+        pushBtn.classList.remove('btn-success');
+        pushBtn.classList.add('btn-danger');
+        
+        showToast('网络错误，请检查连接后重试', 'error');
+        
+        // Reset button after delay
+        setTimeout(() => {
+            pushBtn.innerHTML = originalHTML;
+            pushBtn.classList.remove('btn-danger');
+            pushBtn.classList.add('btn-success');
+            pushBtn.disabled = false;
+        }, 2000);
+    });
+}
+</script>
+{% endblock %}

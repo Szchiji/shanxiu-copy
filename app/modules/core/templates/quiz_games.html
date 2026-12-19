@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% from "components.html" import toast_notification, loading_spinner, feature_description %}
+{% block content %}
+{{ toast_notification() }}
+{{ loading_spinner() }}
+
+<style></style>
+
+<div class="page-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-brain me-2"></i>问答游戏管理</h4>
+            <p class="mb-0 opacity-75" style="font-size: 0.85rem;">创建知识问答题目，答对可获得积分奖励</p>
+        </div>
+        <button class="btn btn-light fw-bold" onclick="showAddModal()">
+            <i class="fa-solid fa-plus me-2"></i>添加题目
+        </button>
+    </div>
+</div>
+
+{% call feature_description('quiz_games') %}
+<ul>
+    <li>预设知识问答题库，成员在群内使用 <code>/quiz</code> 命令触发随机出题。</li>
+    <li>答对可获得设定的<strong>积分奖励</strong>，答错无惩罚。</li>
+    <li>每道题可设置<strong>难度等级</strong>和<strong>正确答案选项</strong>（最多 4 个选项）。</li>
+    <li>适合用于每日一题、群内互动激励等场景。</li>
+</ul>
+{% endcall %}
+
+<div class="alert alert-info">
+    <i class="fa-solid fa-lightbulb me-2"></i>
+    <strong>使用方法：</strong>在群内使用命令 /quiz 随机抽取题目开始答题
+</div>
+
+<div class="table-container">
+    <div class="list-section-header">
+        <i class="fa-solid fa-list text-primary"></i>题目列表
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-3 ps-md-4">问题</th>
+                    <th class="hide-mobile">难度</th>
+                    <th>奖励</th>
+                    <th class="hide-mobile">分类</th>
+                    <th>状态</th>
+                    <th class="text-end pe-3 pe-md-4">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for q in quizzes %}
+                <tr>
+                    <td class="ps-3 ps-md-4"><span class="list-text-preview fw-semibold" title="{{ q.question|e }}">{{ q.question }}</span></td>
+                    <td class="hide-mobile"><span class="badge bg-info">{{ q.difficulty }}</span></td>
+                    <td>{{ q.points_reward }} 积分</td>
+                    <td class="hide-mobile">{% if q.category %}<span class="badge bg-warning">{{ q.category }}</span>{% else %}-{% endif %}</td>
+                    <td>
+                        <span class="badge bg-{{ 'success' if q.is_active else 'secondary' }}">
+                            {{ '已启用' if q.is_active else '已禁用' }}
+                        </span>
+                    </td>
+                    <td class="pe-3 pe-md-4">
+                        <div class="d-flex gap-1 align-items-center justify-content-end">
+                            <button class="action-btn btn btn-sm btn-primary" title="编辑" onclick="editQuiz({{ q.id }})">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button class="action-btn btn btn-sm btn-danger" title="删除" onclick="deleteQuiz({{ q.id }})">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="list-empty-cell">
+                        <i class="fa-solid fa-inbox fa-2x mb-2 d-block opacity-50"></i>
+                        暂无题目，点击上方按钮添加
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="quizModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">问答题目</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="quiz_id">
+                
+                <div class="mb-3">
+                    <label class="form-label fw-bold">问题</label>
+                    <textarea class="form-control" id="question" rows="2" placeholder="输入问题"></textarea>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">答案选项（每行一个）</label>
+                    <textarea class="form-control" id="answers" rows="4" placeholder="选项A\n选项B\n选项C\n选项D"></textarea>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">正确答案（索引从0开始）</label>
+                        <input type="number" class="form-control" id="correct_answer_index" min="0" value="0">
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">奖励积分</label>
+                        <input type="number" class="form-control" id="points_reward" value="10">
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">时间限制（秒）</label>
+                        <input type="number" class="form-control" id="time_limit" value="60">
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label fw-bold">难度</label>
+                        <select class="form-select" id="difficulty">
+                            <option value="easy">简单</option>
+                            <option value="medium" selected>中等</option>
+                            <option value="hard">困难</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">分类（可选）</label>
+                    <input type="text" class="form-control" id="category" placeholder="例如：历史、科学、娱乐">
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">答案解析（可选）</label>
+                    <textarea class="form-control" id="explanation" rows="2" placeholder="答案的详细解释"></textarea>
+                </div>
+
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="is_active" checked>
+                    <label class="form-check-label fw-bold" for="is_active">启用此题目</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveQuiz()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const quizzesData = JSON.parse({{ quizzes_json|tojson }});
+let currentModal = null;
+
+function showAddModal() {
+    document.getElementById('quiz_id').value = '';
+    document.getElementById('question').value = '';
+    document.getElementById('answers').value = '';
+    document.getElementById('correct_answer_index').value = '0';
+    document.getElementById('points_reward').value = '10';
+    document.getElementById('time_limit').value = '60';
+    document.getElementById('difficulty').value = 'medium';
+    document.getElementById('category').value = '';
+    document.getElementById('explanation').value = '';
+    document.getElementById('is_active').checked = true;
+    
+    currentModal = new bootstrap.Modal(document.getElementById('quizModal'));
+    currentModal.show();
+}
+
+function editQuiz(id) {
+    const quiz = quizzesData.find(q => q.id === id);
+    if (!quiz) return;
+    
+    document.getElementById('quiz_id').value = quiz.id;
+    document.getElementById('question').value = quiz.question;
+    document.getElementById('answers').value = quiz.answers.join('\n');
+    document.getElementById('correct_answer_index').value = quiz.correct_answer_index;
+    document.getElementById('points_reward').value = quiz.points_reward;
+    document.getElementById('time_limit').value = quiz.time_limit;
+    document.getElementById('difficulty').value = quiz.difficulty;
+    document.getElementById('category').value = quiz.category || '';
+    document.getElementById('explanation').value = quiz.explanation || '';
+    document.getElementById('is_active').checked = quiz.is_active;
+    
+    currentModal = new bootstrap.Modal(document.getElementById('quizModal'));
+    currentModal.show();
+}
+
+function saveQuiz() {
+    const answersText = document.getElementById('answers').value;
+    const answers = answersText.split('\n').filter(a => a.trim());
+    
+    const data = {
+        group_id: {{ group.id }},
+        id: document.getElementById('quiz_id').value || 0,
+        question: document.getElementById('question').value,
+        answers: answers,
+        correct_answer_index: parseInt(document.getElementById('correct_answer_index').value),
+        points_reward: parseInt(document.getElementById('points_reward').value),
+        time_limit: parseInt(document.getElementById('time_limit').value),
+        difficulty: document.getElementById('difficulty').value,
+        category: document.getElementById('category').value,
+        explanation: document.getElementById('explanation').value,
+        is_active: document.getElementById('is_active').checked
+    };
+
+    if (!data.question.trim() || answers.length < 2) {
+        showToast('请输入问题和至少2个答案选项', 'warning');
+        return;
+    }
+
+    fetch('/core/api/save_quiz_game', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.status === 'ok') {
+            currentModal.hide();
+            showToast('保存成功！', 'success');
+            setTimeout(() => location.reload(), 800);
+        } else {
+            showToast('保存失败: ' + (d.msg || '未知错误'), 'danger');
+        }
+    })
+    .catch(e => {
+        console.error('操作失败:', e);
+        showToast('网络错误，请重试', 'danger');
+    });
+}
+
+function deleteQuiz(id) {
+    showConfirm('确定要删除此题目吗？', function () {
+        fetch('/core/api/delete_quiz_game', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id: id})
+        })
+        .then(r => r.json())
+        .then(d => {
+            if (d.status === 'ok') {
+                showToast('删除成功！', 'success');
+                setTimeout(() => location.reload(), 800);
+            } else {
+                showToast('删除失败: ' + (d.msg || '未知错误'), 'danger');
+            }
+        })
+        .catch(e => {
+            console.error('操作失败:', e);
+            showToast('网络错误，请重试', 'danger');
+        });
+    }, { title: '删除题目', isDanger: true, confirmText: '删除' });
+}
+</script>
+{% endblock %}

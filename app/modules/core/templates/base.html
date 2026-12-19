@@ -1,0 +1,1959 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>散修群管机器人</title>
+    <script>(function(){var t=localStorage.getItem('bh_theme')||'light';document.documentElement.setAttribute('data-bs-theme',t);})();</script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.6.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            /* Light theme */
+            --bg-dark: #f5f7f9;
+            --bg-secondary: #ffffff;
+            --bg-card: #ffffff;
+            --bg-card-hover: #f1f5f9;
+            --border-color: #e2e8f0;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #94a3b8;
+            
+            /* Single accent color */
+            --accent: #3b82f6;
+            --primary-gradient: #3b82f6;
+            
+            --card-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+            --hover-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            
+            --transition-speed: 0.2s;
+            --sidebar-width: 200px;
+            --bg-hover: #f1f5f9;
+        }
+        
+        /* Dark theme */
+        [data-bs-theme="dark"] {
+            --bg-dark: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-card: #1c2128;
+            --bg-card-hover: #21262d;
+            --border-color: #30363d;
+            --text-primary: #f0f6fc;
+            --text-secondary: #c9d1d9;
+            --text-muted: #8b949e;
+            --bg-hover: #161b22;
+            --accent: #3b82f6;
+            --primary-gradient: #3b82f6;
+            --card-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+            --hover-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+        
+        /* Global transitions */
+        .btn, .card, .nav-link, .form-control, .form-select, .sidebar .nav-link {
+            transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 #f1f5f9;
+        }
+        
+        [data-bs-theme="dark"] * {
+            scrollbar-color: #30363d #0d1117;
+        }
+        
+        *::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        *::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        
+        [data-bs-theme="dark"] *::-webkit-scrollbar-track {
+            background: #0d1117;
+        }
+        
+        *::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        
+        [data-bs-theme="dark"] *::-webkit-scrollbar-thumb {
+            background: #30363d;
+        }
+        
+        *::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        
+        [data-bs-theme="dark"] *::-webkit-scrollbar-thumb:hover {
+            background: #484f58;
+        }
+        
+        body { 
+            font-size: .8rem; 
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
+        }
+        
+        /* Sidebar */
+        .sidebar { 
+            position: fixed; 
+            top: 0; 
+            bottom: 0; 
+            left: 0; 
+            z-index: 100; 
+            padding: 56px 0 0; 
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border-color);
+            width: var(--sidebar-width);
+            flex: 0 0 var(--sidebar-width);
+            max-width: var(--sidebar-width);
+        }
+        
+        .sidebar-sticky { 
+            position: relative; 
+            top: 0; 
+            height: calc(100vh - 56px); 
+            padding-top: .5rem; 
+            overflow-x: hidden; 
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        /* Navbar */
+        .navbar {
+            background: var(--bg-secondary) !important;
+            border-bottom: 1px solid var(--border-color);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            height: 56px;
+        }
+        
+        .navbar-brand { 
+            padding: 0.5rem 1rem;
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--accent);
+            letter-spacing: 0.5px;
+            width: var(--sidebar-width);
+            flex: 0 0 var(--sidebar-width);
+            max-width: var(--sidebar-width);
+            display: flex;
+            align-items: center;
+        }
+        
+        .navbar .navbar-toggler { 
+            top: .25rem; 
+            right: 1rem; 
+        }
+
+        .user-avatar-badge {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--accent);
+            color: #fff;
+            font-size: 0.75rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            text-transform: uppercase;
+        }
+
+        .tg-avatar-img {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+
+        .tg-group-avatar-img {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+        
+        main { 
+            padding-top: 20px; 
+            padding-bottom: 20px;
+            background: var(--bg-dark);
+        }
+        
+        /* Main content area with sidebar */
+        @media (min-width: 768px) {
+            main.col-md-9 {
+                margin-left: var(--sidebar-width) !important;
+                width: calc(100% - var(--sidebar-width));
+                max-width: calc(100% - var(--sidebar-width));
+                flex: 0 0 calc(100% - var(--sidebar-width));
+            }
+        }
+        
+        /* Sidebar navigation */
+        .sidebar .nav-link {
+            color: var(--text-secondary);
+            padding: 8px 14px;
+            margin: 2px 10px;
+            border-radius: 8px;
+            font-weight: 500;
+            font-size: 0.8rem;
+            transition: all 0.2s ease;
+            border: 1px solid transparent;
+            min-height: 36px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .sidebar .nav-link:hover {
+            color: var(--text-primary);
+            background: var(--bg-card);
+            border-color: var(--border-color);
+        }
+        
+        .sidebar .nav-link.active {
+            background: var(--accent);
+            color: #fff;
+            border-color: transparent;
+        }
+        
+        .sidebar .nav-link i {
+            margin-right: 10px;
+            width: 18px;
+            text-align: center;
+            font-size: 0.9rem;
+            flex-shrink: 0;
+        }
+        
+        /* Accordion-style sidebar group toggles */
+        .sidebar-group-toggle {
+            background: none;
+            border: 1px solid transparent;
+            width: calc(100% - 20px);
+            text-align: left;
+            cursor: pointer;
+            color: var(--text-secondary);
+            padding: 8px 14px;
+            margin: 2px 10px;
+            border-radius: 8px;
+            font-weight: 500;
+            font-size: 0.8rem;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            min-height: 36px;
+            text-decoration: none;
+        }
+        
+        .sidebar-group-toggle:hover {
+            color: var(--text-primary);
+            background: var(--bg-card);
+            border-color: var(--border-color);
+        }
+        
+        .sidebar-group-toggle.active-group {
+            color: var(--accent);
+            background: rgba(59, 130, 246, 0.08);
+            border-color: rgba(59, 130, 246, 0.2);
+        }
+        
+        .sidebar-group-toggle .group-icon {
+            margin-right: 10px;
+            width: 18px;
+            text-align: center;
+            font-size: 0.9rem;
+            flex-shrink: 0;
+        }
+        
+        .sidebar-chevron {
+            margin-left: auto;
+            font-size: 0.65rem;
+            transition: transform 0.2s ease;
+            opacity: 0.6;
+        }
+        
+        .sidebar-group-toggle[aria-expanded="true"] .sidebar-chevron {
+            transform: rotate(180deg);
+        }
+        
+        /* Sub-menu items inside accordion */
+        .sidebar-submenu {
+            padding-left: 0;
+        }
+        
+        .sidebar-submenu .nav-link {
+            padding: 6px 14px 6px 40px;
+            margin: 1px 10px;
+            font-size: 0.78rem;
+            min-height: 32px;
+            border-left: 2px solid transparent;
+        }
+        
+        .sidebar-submenu .nav-link:hover {
+            border-left-color: var(--accent);
+        }
+        
+        .sidebar-submenu .nav-link.active {
+            background: rgba(59, 130, 246, 0.12);
+            color: var(--accent);
+            border-color: transparent;
+            border-left: 2px solid var(--accent);
+        }
+        
+        /* Feature description for nav-links */
+        .sidebar .nav-link .feature-desc {
+            display: block;
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+            font-weight: normal;
+            margin-left: 28px;
+        }
+        
+        .sidebar .nav-link:hover .feature-desc {
+            color: var(--text-secondary);
+        }
+        
+        .sidebar .nav-link.active .feature-desc {
+            color: rgba(255, 255, 255, 0.8);
+        }
+        
+        /* Mobile overlay backdrop */
+        .sidebar-backdrop {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.45);
+            z-index: 1039;
+        }
+        
+        @media (max-width: 767.98px) {
+            .sidebar-backdrop.show {
+                display: block;
+            }
+        }
+        
+        /* Minimum touch target for buttons */
+        .btn {
+            min-height: 36px;
+        }
+        
+        @media (max-width: 767.98px) {
+            .btn {
+                min-height: 44px;
+            }
+        }
+        
+        /* Ensure tables are always scrollable on small screens */
+        .table-responsive {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        .sidebar-heading {
+            color: var(--text-muted);
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding: 18px 16px 10px;
+            font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            border-bottom: 1px solid var(--border-color);
+            margin: 0 10px 8px;
+        }
+        
+        /* Responsive sidebar */
+        @media (max-width: 767.98px) {
+            .sidebar {
+                position: fixed;
+                top: 0;
+                left: -280px;
+                width: 280px;
+                transition: left 0.3s ease-in-out;
+                z-index: 1040;
+            }
+            .sidebar.show {
+                left: 0;
+            }
+            main {
+                margin-left: 0 !important;
+            }
+        }
+        
+        .sidebar-toggle {
+            border: none;
+            background-color: transparent;
+            color: var(--text-secondary);
+            padding: 0.25rem 0.5rem;
+            font-size: 1.2rem;
+            line-height: 1;
+            cursor: pointer;
+        }
+        
+        .sidebar-toggle:hover {
+            color: var(--text-primary);
+        }
+        
+        /* Cards */
+        .card {
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            box-shadow: var(--card-shadow);
+            background: var(--bg-card);
+        }
+        
+        .card:hover {
+            box-shadow: var(--hover-shadow);
+            border-color: rgba(59, 130, 246, 0.25);
+        }
+        
+        .card-header {
+            border-bottom: 1px solid var(--border-color);
+            background: transparent;
+            padding: 1rem 1.25rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: var(--text-primary);
+        }
+        
+        .card-body {
+            color: var(--text-secondary);
+        }
+        
+        /* Buttons */
+        .btn {
+            border-radius: 6px;
+            padding: 0.45rem 1.1rem;
+            font-weight: 500;
+            font-size: 0.8rem;
+        }
+        
+        .btn-primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+        
+        .btn-primary:hover {
+            background: #2563eb;
+            border-color: #2563eb;
+        }
+        
+        .btn-success {
+            background: #22c55e;
+            border-color: #22c55e;
+            color: #fff;
+        }
+        
+        .btn-success:hover {
+            background: #16a34a;
+            border-color: #16a34a;
+        }
+        
+        .btn-warning {
+            background: #f59e0b;
+            border-color: #f59e0b;
+            color: #fff;
+        }
+        
+        .btn-warning:hover {
+            background: #d97706;
+            border-color: #d97706;
+        }
+        
+        .btn-danger {
+            background: #ef4444;
+            border-color: #ef4444;
+            color: #fff;
+        }
+        
+        .btn-danger:hover {
+            background: #dc2626;
+            border-color: #dc2626;
+        }
+        
+        .btn-info {
+            background: #06b6d4;
+            border-color: #06b6d4;
+            color: #fff;
+        }
+        
+        .btn-info:hover {
+            background: #0891b2;
+            border-color: #0891b2;
+        }
+        
+        .btn-secondary {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+        
+        .btn-secondary:hover {
+            background: var(--bg-card-hover);
+            color: var(--text-primary);
+        }
+        
+        .btn-light {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+        }
+        
+        .btn-light:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        
+        .btn-outline-primary {
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            background: transparent;
+        }
+        
+        .btn-outline-primary:hover {
+            background: var(--accent);
+            color: #fff;
+        }
+        
+        .btn-outline-secondary {
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            background: transparent;
+        }
+        
+        .btn-outline-secondary:hover {
+            background: var(--bg-card-hover);
+            color: var(--text-primary);
+        }
+
+        /* Buttons and utility text inside the blue page header must keep a
+           stable high-contrast palette instead of blending into --accent. */
+        .page-header .btn-primary,
+        .page-header-fields .btn-primary {
+            background: #fff;
+            border-color: #fff;
+            color: var(--accent);
+        }
+
+        .page-header .btn-primary:hover,
+        .page-header-fields .btn-primary:hover {
+            background: #eff6ff;
+            border-color: #eff6ff;
+            color: #1d4ed8;
+        }
+
+        .page-header .btn-outline-primary,
+        .page-header .btn-outline-secondary,
+        .page-header-fields .btn-outline-primary,
+        .page-header-fields .btn-outline-secondary {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.78);
+            color: #fff;
+        }
+
+        .page-header .btn-outline-primary:hover,
+        .page-header .btn-outline-secondary:hover,
+        .page-header-fields .btn-outline-primary:hover,
+        .page-header-fields .btn-outline-secondary:hover {
+            background: #fff;
+            border-color: #fff;
+            color: #1d4ed8;
+        }
+
+        .page-header .text-primary,
+        .page-header-fields .text-primary {
+            color: #fff !important;
+        }
+
+        .page-header .text-muted,
+        .page-header-fields .text-muted {
+            color: rgba(255, 255, 255, 0.82) !important;
+        }
+        
+        /* Forms - Light theme */
+        .form-control, .form-select {
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            padding: 0.6rem 1rem;
+            font-size: 0.85rem;
+            transition: all 0.3s ease;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+        }
+        
+        .form-control::placeholder {
+            color: var(--text-muted);
+        }
+        
+        .form-control:focus, .form-select:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+        }
+        
+        .form-label {
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+        
+        .form-check-input {
+            background-color: var(--bg-secondary);
+            border-color: var(--border-color);
+        }
+        
+        .form-check-input:checked {
+            background-color: #3b82f6;
+            border-color: #3b82f6;
+        }
+        
+        .form-switch .form-check-input {
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%2394a3b8'/%3e%3c/svg%3e");
+        }
+        
+        .form-switch .form-check-input:checked {
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23fff'/%3e%3c/svg%3e");
+        }
+        
+        /* Tables */
+        .table {
+            border-radius: 8px;
+            color: var(--text-primary);
+        }
+        
+        .table thead th {
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            font-weight: 600;
+            border-bottom: 2px solid var(--border-color);
+            padding: 0.75rem 1rem;
+            font-size: 0.8rem;
+        }
+        
+        .table tbody tr {
+            transition: background-color 0.3s ease;
+            border-color: var(--border-color);
+        }
+        
+        .table tbody tr:hover {
+            background: var(--bg-hover);
+        }
+        
+        .table tbody td {
+            border-color: var(--border-color);
+            padding: 0.75rem 1rem;
+        }
+        
+        .table-dark {
+            --bs-table-bg: var(--bg-card);
+            --bs-table-border-color: var(--border-color);
+        }
+
+        /* Unified list container — same look/row height as 定时消息 */
+        .table-container {
+            background: var(--bg-card);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: var(--card-shadow);
+            border: 1px solid var(--border-color);
+            margin-bottom: 1.5rem;
+        }
+
+        .table-container > .list-section-header {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0.85rem 1rem;
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        @media (min-width: 768px) {
+            .table-container > .list-section-header {
+                padding: 0.85rem 1.25rem;
+            }
+        }
+
+        .table-container .table {
+            margin-bottom: 0;
+            font-size: 0.85rem;
+        }
+
+        @media (min-width: 768px) {
+            .table-container .table {
+                font-size: 0.95rem;
+            }
+        }
+
+        .table-container .table thead th,
+        .table-container .table tbody td {
+            padding: 0.5rem 0.75rem;
+            vertical-align: middle;
+        }
+
+        @media (min-width: 768px) {
+            .table-container .table thead th,
+            .table-container .table tbody td {
+                padding: 0.75rem 1rem;
+            }
+        }
+
+        .table-container .table thead th {
+            white-space: nowrap;
+        }
+
+        /*
+         * List text fields — same idea as 定时消息「备注」:
+         * short single-line preview; full text stays in edit modal / title tooltip.
+         * Apply to inner spans/code — NOT to <td>. display:inline-block on a table
+         * cell breaks row height and makes the text sit higher than sibling cells.
+         * Do NOT force every cell to nowrap (dates / 目标 stacks may wrap).
+         */
+        .table-container .list-text-preview,
+        .table-container .remark-cell,
+        .table-container .message-preview,
+        .table-container .template-preview,
+        .table-container .keyword-box,
+        .table-container .keyword-cell,
+        .table-container .content-preview {
+            display: inline-block;
+            max-width: 160px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            vertical-align: middle;
+            word-break: normal;
+        }
+
+        /* Safety: if preview class is still on a <td>, keep table-cell layout */
+        .table-container td.list-text-preview,
+        .table-container td.remark-cell,
+        .table-container td.message-preview,
+        .table-container td.template-preview,
+        .table-container td.keyword-box,
+        .table-container td.keyword-cell,
+        .table-container td.content-preview {
+            display: table-cell;
+            max-width: 160px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            vertical-align: middle;
+            word-break: normal;
+        }
+
+        @media (min-width: 768px) {
+            .table-container .list-text-preview,
+            .table-container .message-preview,
+            .table-container .template-preview,
+            .table-container .keyword-box,
+            .table-container .content-preview {
+                max-width: 240px;
+            }
+        }
+
+        /* Compact metadata stack (badge + sub line), same as 定时消息「目标」 */
+        .table-container .list-meta-stack {
+            line-height: 1.25;
+        }
+
+        .table-container .list-meta-stack > small,
+        .table-container .list-meta-stack .text-muted {
+            display: block;
+            font-size: 0.75rem;
+        }
+
+        .action-btn {
+            transition: all 0.3s ease;
+            border-radius: 6px;
+            padding: 0.25rem 0.4rem;
+            font-size: 0.8rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 28px;
+            min-height: 28px;
+            line-height: 1;
+        }
+
+        @media (min-width: 768px) {
+            .action-btn {
+                padding: 0.35rem 0.6rem;
+                font-size: 0.9rem;
+                min-width: 32px;
+                min-height: 32px;
+            }
+        }
+
+        @media (max-width: 767px) {
+            .hide-mobile {
+                display: none !important;
+            }
+        }
+
+        .list-empty-cell {
+            text-align: center;
+            padding: 1.5rem 1rem !important;
+            color: var(--text-muted);
+        }
+
+        @media (min-width: 768px) {
+            .list-empty-cell {
+                padding: 2.5rem 1rem !important;
+            }
+        }
+        
+        /* Badges */
+        .badge {
+            padding: 0.3rem 0.65rem;
+            font-weight: 500;
+            font-size: 0.7rem;
+            border-radius: 4px;
+        }
+        
+        .badge.bg-success {
+            background: #22c55e !important;
+        }
+        
+        .badge.bg-danger {
+            background: #ef4444 !important;
+        }
+        
+        .badge.bg-warning {
+            background: #f59e0b !important;
+            color: #fff !important;
+        }
+        
+        .badge.bg-primary {
+            background: var(--accent) !important;
+        }
+        
+        .badge.bg-info {
+            background: #06b6d4 !important;
+        }
+        
+        .badge.bg-secondary {
+            background: var(--bg-card-hover) !important;
+            color: var(--text-secondary) !important;
+        }
+        
+        /* Modals */
+        .modal-content {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+        }
+        
+        .modal-header {
+            background: var(--bg-secondary);
+            border-radius: 10px 10px 0 0;
+            border-bottom: 1px solid var(--border-color);
+            padding: 1rem 1.25rem;
+        }
+        
+        .modal-header .modal-title {
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+        
+        .modal-header .btn-close {
+            filter: none;
+        }
+        
+        .modal-body {
+            color: var(--text-secondary);
+            padding: 1.5rem;
+        }
+        
+        .modal-footer {
+            border-top: 1px solid var(--border-color);
+            padding: 1rem 1.5rem;
+            background: var(--bg-secondary);
+        }
+        
+        /* Dropdown */
+        .dropdown-menu {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+            padding: 0.4rem;
+        }
+        
+        .dropdown-menu-dark {
+            background: var(--bg-card);
+        }
+        
+        .dropdown-item {
+            color: var(--text-secondary);
+            border-radius: 6px;
+            padding: 0.5rem 1rem;
+            font-size: 0.85rem;
+        }
+        
+        .dropdown-item:hover, .dropdown-item:focus {
+            background: var(--bg-card-hover);
+            color: var(--text-primary);
+        }
+        
+        .dropdown-item.active {
+            background: var(--accent);
+            color: #fff;
+        }
+        
+        /* Feature description styles */
+        .dropdown-item .feature-desc {
+            display: block;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+            font-weight: normal;
+        }
+        
+        .dropdown-item:hover .feature-desc,
+        .dropdown-item:focus .feature-desc {
+            color: var(--text-secondary);
+        }
+        
+        .dropdown-item.active .feature-desc {
+            color: rgba(255, 255, 255, 0.8);
+        }
+        
+        .dropdown-divider {
+            border-color: var(--border-color);
+        }
+        
+        /* Alert base */
+        .alert {
+            border: none;
+            border-radius: 8px;
+            background: var(--bg-card);
+        }
+        
+        .alert-info {
+            background: rgba(59, 130, 246, 0.1);
+            color: #2563eb;
+            border-left: 3px solid #3b82f6;
+        }
+        
+        .alert-success {
+            background: rgba(34, 197, 94, 0.1);
+            color: #16a34a;
+            border-left: 3px solid #22c55e;
+        }
+        
+        .alert-warning {
+            background: rgba(245, 158, 11, 0.1);
+            color: #d97706;
+            border-left: 3px solid #f59e0b;
+        }
+        
+        .alert-danger {
+            background: rgba(239, 68, 68, 0.1);
+            color: #dc2626;
+            border-left: 3px solid #ef4444;
+        }
+        
+        /* Text utilities for dark theme */
+        .text-muted {
+            color: var(--text-muted) !important;
+        }
+
+        .text-secondary {
+            color: var(--text-secondary) !important;
+        }
+
+        .text-primary {
+            color: var(--accent) !important;
+        }
+
+        .form-text {
+            color: var(--text-muted) !important;
+        }
+        
+        .text-dark {
+            color: var(--text-primary) !important;
+        }
+        
+        .bg-white {
+            background: var(--bg-card) !important;
+        }
+        
+        .bg-light {
+            background: var(--bg-secondary) !important;
+        }
+        
+        .border {
+            border-color: var(--border-color) !important;
+        }
+        
+        /* Nav link override for logout */
+        .navbar-nav .nav-link {
+            color: var(--text-secondary);
+        }
+        
+        .navbar-nav .nav-link:hover {
+            color: var(--text-primary);
+        }
+
+        /* Sidebar toggle via brand click */
+        .sidebar-toggle-brand {
+            cursor: pointer;
+        }
+
+        /* Remove Bootstrap dropdown caret from nav dropdowns */
+        .dropdown-toggle-no-caret::after {
+            display: none !important;
+        }
+        
+        /* Feature description panel */
+        .feature-desc-toggle {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            border: 1px solid var(--border-color);
+            background: transparent;
+            padding: 2px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .feature-desc-toggle:hover {
+            color: var(--text-secondary);
+            background: var(--bg-card-hover);
+        }
+
+        .feature-desc-chevron {
+            display: inline-block;
+            transition: transform 0.2s;
+        }
+
+        [aria-expanded="true"] .feature-desc-chevron {
+            transform: rotate(180deg);
+        }
+
+        .feature-desc-panel {
+            background: rgba(59, 130, 246, 0.05);
+            border: 1px solid rgba(59, 130, 246, 0.15);
+            border-radius: 8px;
+            padding: 0.75rem 1rem;
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+        }
+
+        [data-bs-theme="dark"] .feature-desc-panel {
+            background: rgba(59, 130, 246, 0.08);
+            border-color: rgba(59, 130, 246, 0.2);
+        }
+
+        .feature-desc-panel ul {
+            margin-bottom: 0;
+            padding-left: 1.25rem;
+            margin-top: 0.25rem;
+        }
+
+        .feature-desc-panel li {
+            margin-bottom: 0.2rem;
+        }
+
+        .feature-desc-panel li:last-child {
+            margin-bottom: 0;
+        }
+
+        /* Dividers */
+        hr {
+            border-color: var(--border-color);
+            opacity: 1;
+        }
+        
+        /* Links */
+        a {
+            color: #3b82f6;
+        }
+        
+        a:hover {
+            color: #2563eb;
+        }
+        
+        /* Selection color */
+        ::selection {
+            background: rgba(59, 130, 246, 0.2);
+            color: var(--text-primary);
+        }
+        
+        /* Theme toggle button */
+        .theme-toggle-btn {
+            background: none;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 0.35rem 0.65rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 0.9rem;
+            line-height: 1.4;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .theme-toggle-btn:hover {
+            background: var(--bg-card-hover);
+            color: var(--text-primary);
+            border-color: #3b82f6;
+        }
+        
+        /* Desktop sidebar collapse */
+        @media (min-width: 768px) {
+            .sidebar {
+                transition: left 0.3s ease-in-out;
+            }
+            .sidebar.sidebar-hidden {
+                left: calc(-1 * var(--sidebar-width));
+            }
+            main.col-md-9 {
+                transition: margin-left 0.3s ease-in-out, width 0.3s ease-in-out, max-width 0.3s ease-in-out;
+            }
+            main.col-md-9.sidebar-hidden {
+                margin-left: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                flex: 0 0 100% !important;
+            }
+        }
+        
+        /* ── Unified page header ── */
+        .page-header, .page-header-fields {
+            background: var(--accent);
+            color: white;
+            padding: 1rem 1.25rem;
+            border-radius: 12px;
+            margin-bottom: 1rem;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
+        }
+
+        @media (min-width: 768px) {
+            .page-header, .page-header-fields {
+                padding: 1.5rem 2rem;
+                border-radius: 15px;
+                margin-bottom: 2rem;
+            }
+        }
+
+        .page-header h4, .page-header-fields h4 {
+            font-size: 1.1rem;
+        }
+
+        @media (min-width: 768px) {
+            .page-header h4, .page-header-fields h4 {
+                font-size: 1.5rem;
+            }
+        }
+
+        .page-header p, .page-header-fields p {
+            font-size: 0.8rem;
+        }
+
+        @media (min-width: 768px) {
+            .page-header p, .page-header-fields p {
+                font-size: 1rem;
+            }
+        }
+
+        /* Dark mode alert overrides */
+        [data-bs-theme="dark"] .alert-info {
+            background: rgba(59, 130, 246, 0.12);
+            color: #93c5fd;
+            border-left-color: #3b82f6;
+        }
+        [data-bs-theme="dark"] .alert-success {
+            background: rgba(34, 197, 94, 0.12);
+            color: #86efac;
+            border-left-color: #22c55e;
+        }
+        [data-bs-theme="dark"] .alert-warning {
+            background: rgba(245, 158, 11, 0.12);
+            color: #fcd34d;
+            border-left-color: #f59e0b;
+        }
+        [data-bs-theme="dark"] .alert-danger {
+            background: rgba(239, 68, 68, 0.12);
+            color: #fca5a5;
+            border-left-color: #ef4444;
+        }
+    </style>
+</head>
+<body>
+    <header class="navbar navbar-expand sticky-top flex-md-nowrap p-0">
+        <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3 {% if session.get('logged_in') %}sidebar-toggle-brand{% endif %}" href="#" {% if session.get('logged_in') %}onclick="toggleSidebar(); return false;" title="切换侧边栏"{% endif %}>
+            <i class="fa-solid fa-robot me-2"></i>
+            <span>散修群管机器人</span>
+        </a>
+        <div class="navbar-nav ms-auto d-flex flex-row align-items-center gap-2 pe-3">
+            <button class="theme-toggle-btn" onclick="toggleTheme()" title="切换深色/浅色模式" id="themeToggleBtn">
+                <i class="fa-solid fa-moon" id="themeIcon"></i>
+            </button>
+            {% if session.get('logged_in') %}
+            {% if current_group is defined and current_group %}
+            <div class="dropdown">
+                <span class="nav-link px-2 text-muted d-flex align-items-center gap-1 dropdown-toggle-no-caret" role="button" data-bs-toggle="dropdown" aria-expanded="false" title="{{ current_group.title }}" style="cursor:pointer;">
+                    <img class="tg-group-avatar-img" id="navGroupAvatar"
+                         src="/core/avatar-placeholder.svg" data-tg-photo="/core/api/tg-photo?id={{ current_group.chat_id }}&type=group"
+                         onerror="this.style.display='none';document.getElementById('navGroupIcon').style.display='inline-block';"
+                         alt="{{ current_group.title }}" />
+                    {% if current_group.type == 'channel' %}
+                    <i class="fa-solid fa-satellite-dish" id="navGroupIcon" style="color:#06b6d4;flex-shrink:0;display:none;"></i>
+                    {% else %}
+                    <i class="fa-solid fa-users" id="navGroupIcon" style="color:#22c55e;flex-shrink:0;display:none;"></i>
+                    {% endif %}
+                    <span class="d-none d-md-inline" style="max-width:140px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">{{ current_group.title }}</span>
+                </span>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><h6 class="dropdown-header"><i class="fa-solid fa-users me-1"></i>{{ current_group.title }}</h6></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item" href="/core/select_group"><i class="fa-solid fa-right-left me-2"></i>更换群组</a></li>
+                </ul>
+            </div>
+            {% endif %}
+            {% if session.get('login_user_name') %}
+            <div class="dropdown">
+                <span class="nav-link px-2 text-muted d-flex align-items-center gap-1 dropdown-toggle-no-caret" role="button" data-bs-toggle="dropdown" aria-expanded="false" title="{{ session.get('login_user_name') }}" style="cursor:pointer;">
+                    <img class="tg-avatar-img" id="navUserAvatar"
+                         src="/core/avatar-placeholder.svg" data-tg-photo="/core/api/tg-photo?id={{ session.get('login_user_id') }}&type=user"
+                         onerror="this.style.display='none';document.getElementById('navUserBadge').style.display='inline-flex';"
+                         alt="{{ session.get('login_user_name') }}" />
+                    <span class="user-avatar-badge" id="navUserBadge" style="display:none;">{{ session.get('login_user_name')[0] }}</span>
+                    <span class="d-none d-md-inline" style="max-width:120px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">{{ session.get('login_user_name') }}</span>
+                </span>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><h6 class="dropdown-header"><i class="fa-solid fa-user me-1"></i>{{ session.get('login_user_name') }}</h6></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item text-danger" href="/core/logout"><i class="fa-solid fa-right-from-bracket me-2"></i>退出登录</a></li>
+                </ul>
+            </div>
+            {% endif %}
+            {% endif %}
+        </div>
+    </header>
+
+    <!-- Mobile sidebar backdrop -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleSidebar()"></div>
+
+    <div class="container-fluid">
+        <div class="row">
+            {% if session.get('logged_in') %}
+            <nav id="sidebarMenu" class="col-md-3 col-lg-2 d-md-block sidebar collapse">
+                <div class="sidebar-sticky">
+                    <div class="sidebar-heading">
+                        {% if current_group is defined and current_group %}
+                            <img style="width:16px;height:16px;border-radius:50%;object-fit:cover;flex-shrink:0;vertical-align:middle;"
+                                 src="/core/avatar-placeholder.svg" data-tg-photo="/core/api/tg-photo?id={{ current_group.chat_id }}&type=group"
+                                 onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';"
+                                 alt="{{ current_group.title }}" />
+                            {% if current_group.type == 'channel' %}
+                            <i class="fa-solid fa-satellite-dish" style="font-size: 8px; color: #06b6d4; display:none;"></i>
+                            {% else %}
+                            <i class="fa-solid fa-circle text-success" style="font-size: 8px; display:none;"></i>
+                            {% endif %}
+                            {{ current_group.title }}
+                        {% else %}
+                            <i class="fa-solid fa-circle text-warning" style="font-size: 8px;"></i> 未选择群组
+                        {% endif %}
+                    </div>
+                    <ul class="nav flex-column">
+                        {% if current_group is defined and current_group %}
+                        {% set is_channel = current_group.type == 'channel' %}
+
+                        <!-- Dashboard -->
+                        <li class="nav-item">
+                            <a href="/core/group/{{ current_group.id }}/dashboard" class="nav-link {% if page == 'dashboard' %}active{% endif %}">
+                                <i class="fa-solid fa-chart-line"></i> 数据概览
+                            </a>
+                        </li>
+
+                        {% if is_channel %}
+                        {# ── Channel-only navigation ── #}
+
+                        <!-- Channel Automation (accordion) -->
+                        {% set ch_auto_active = page in ['auto_replies', 'scheduled_messages', 'channel_forward_rules', 'channel_templates', 'channel_coupons', 'channel_post_buttons'] %}
+                        <li class="nav-item">
+                            <button class="sidebar-group-toggle {% if ch_auto_active %}active-group{% endif %}"
+                                    type="button"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#sg_automation"
+                                    aria-expanded="{{ 'true' if ch_auto_active else 'false' }}">
+                                <i class="fa-solid fa-satellite-dish group-icon"></i>
+                                频道自动化
+                                <i class="fa-solid fa-chevron-down sidebar-chevron"></i>
+                            </button>
+                            <div class="collapse{% if ch_auto_active %} show{% endif %}" id="sg_automation">
+                                <ul class="nav flex-column sidebar-submenu">
+                                    <li><a href="/core/group/{{ current_group.id }}/auto_replies" class="nav-link {% if page == 'auto_replies' %}active{% endif %}"><i class="fa-solid fa-reply"></i> 自动回复</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/scheduled_messages" class="nav-link {% if page == 'scheduled_messages' %}active{% endif %}"><i class="fa-solid fa-clock"></i> 定时消息</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/channel_forward_rules" class="nav-link {% if page == 'channel_forward_rules' %}active{% endif %}"><i class="fa-solid fa-share-nodes"></i> 转发规则</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/channel_templates" class="nav-link {% if page == 'channel_templates' %}active{% endif %}"><i class="fa-solid fa-file-lines"></i> 消息模板</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/channel_coupons" class="nav-link {% if page == 'channel_coupons' %}active{% endif %}"><i class="fa-solid fa-ticket"></i> 优惠券按钮</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/channel_post_buttons" class="nav-link {% if page == 'channel_post_buttons' %}active{% endif %}"><i class="fa-solid fa-rectangle-list"></i> 频道帖按钮</a></li>
+                                </ul>
+                            </div>
+                        </li>
+
+                        <!-- Channel Analytics (accordion) -->
+                        {% set ch_analytics_active = page in ['message_statistics', 'channel_stats'] %}
+                        <li class="nav-item">
+                            <button class="sidebar-group-toggle {% if ch_analytics_active %}active-group{% endif %}"
+                                    type="button"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#sg_analytics"
+                                    aria-expanded="{{ 'true' if ch_analytics_active else 'false' }}">
+                                <i class="fa-solid fa-chart-bar group-icon"></i>
+                                统计 &amp; 监控
+                                <i class="fa-solid fa-chevron-down sidebar-chevron"></i>
+                            </button>
+                            <div class="collapse{% if ch_analytics_active %} show{% endif %}" id="sg_analytics">
+                                <ul class="nav flex-column sidebar-submenu">
+                                    <li><a href="/core/group/{{ current_group.id }}/message_statistics" class="nav-link {% if page == 'message_statistics' %}active{% endif %}"><i class="fa-solid fa-chart-line"></i> 帖子统计</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/channel_stats" class="nav-link {% if page == 'channel_stats' %}active{% endif %}"><i class="fa-solid fa-wave-square"></i> 讨论自动化记录</a></li>
+                                </ul>
+                            </div>
+                        </li>
+
+                        <!-- Channel Post Sync (accordion) — not group-member sync -->
+                        {% set ch_sync_active = page in ['sync_channel_messages', 'sync_message_logs'] %}
+                        <li class="nav-item">
+                            <button class="sidebar-group-toggle {% if ch_sync_active %}active-group{% endif %}"
+                                    type="button"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#sg_ch_sync"
+                                    aria-expanded="{{ 'true' if ch_sync_active else 'false' }}">
+                                <i class="fa-solid fa-sync group-icon"></i>
+                                同步消息
+                                <i class="fa-solid fa-chevron-down sidebar-chevron"></i>
+                            </button>
+                            <div class="collapse{% if ch_sync_active %} show{% endif %}" id="sg_ch_sync">
+                                <ul class="nav flex-column sidebar-submenu">
+                                    <li><a href="/core/group/{{ current_group.id }}/sync_channel_messages" class="nav-link {% if page == 'sync_channel_messages' %}active{% endif %}"><i class="fa-solid fa-sync"></i> 频道帖同步</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/sync_message_logs" class="nav-link {% if page == 'sync_message_logs' %}active{% endif %}"><i class="fa-solid fa-list"></i> 同步日志</a></li>
+                                </ul>
+                            </div>
+                        </li>
+
+                        <!-- Report Management -->
+                        <li class="nav-item">
+                            <a href="/admin/report_settings" class="nav-link {% if page == 'report_settings' %}active{% endif %}">
+                                <i class="fa-solid fa-flag"></i> 报告管理
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/admin/reports" class="nav-link {% if page == 'report_list' %}active{% endif %}">
+                                <i class="fa-solid fa-list"></i> 报告列表
+                            </a>
+                        </li>
+
+                        <!-- Other Settings -->
+                        <li class="nav-item">
+                            <a href="/core/group/{{ current_group.id }}/other_settings" class="nav-link {% if page == 'other_settings' %}active{% endif %}">
+                                <i class="fa-solid fa-cog"></i> 频道设置
+                            </a>
+                        </li>
+
+                        {% else %}
+                        {# ── Group-only navigation ── #}
+
+                        <!-- User Management (accordion) -->
+                        {% set grp_users_active = page in ['users', 'group_members', 'fields', 'settings', 'business_admin'] %}
+                        <li class="nav-item">
+                            <button class="sidebar-group-toggle {% if grp_users_active %}active-group{% endif %}"
+                                    type="button"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#sg_users"
+                                    aria-expanded="{{ 'true' if grp_users_active else 'false' }}">
+                                <i class="fa-solid fa-user-check group-icon"></i>
+                                用户管理
+                                <i class="fa-solid fa-chevron-down sidebar-chevron"></i>
+                            </button>
+                            <div class="collapse{% if grp_users_active %} show{% endif %}" id="sg_users">
+                                <ul class="nav flex-column sidebar-submenu">
+                                    <li><a href="/core/group/{{ current_group.id }}/users" class="nav-link {% if page == 'users' %}active{% endif %}"><i class="fa-solid fa-users"></i> 认证用户</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/business_admin" class="nav-link {% if page == 'business_admin' %}active{% endif %}"><i class="fa-solid fa-store"></i> YYCJ 运营台</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/members" class="nav-link {% if page == 'group_members' %}active{% endif %}"><i class="fa-solid fa-user-group"></i> 群成员列表</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/fields" class="nav-link {% if page == 'fields' %}active{% endif %}"><i class="fa-solid fa-list-check"></i> 资料字段</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/settings" class="nav-link {% if page == 'settings' %}active{% endif %}"><i class="fa-solid fa-sliders"></i> 功能配置</a></li>
+                                </ul>
+                            </div>
+                        </li>
+
+                        <!-- Private Chat Settings (accordion) -->
+                        {% set grp_private_active = page in ['start_messages'] %}
+                        <li class="nav-item">
+                            <button class="sidebar-group-toggle {% if grp_private_active %}active-group{% endif %}"
+                                    type="button"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#sg_private"
+                                    aria-expanded="{{ 'true' if grp_private_active else 'false' }}">
+                                <i class="fa-solid fa-mobile-screen-button group-icon"></i>
+                                私聊设置
+                                <i class="fa-solid fa-chevron-down sidebar-chevron"></i>
+                            </button>
+                            <div class="collapse{% if grp_private_active %} show{% endif %}" id="sg_private">
+                                <ul class="nav flex-column sidebar-submenu">
+                                    <li><a href="/core/group/{{ current_group.id }}/start_messages" class="nav-link {% if page == 'start_messages' %}active{% endif %}"><i class="fa-solid fa-rocket"></i> /start 消息</a></li>
+                                </ul>
+                            </div>
+                        </li>
+
+                        <!-- Group Automation (accordion) -->
+                        {% set grp_auto_active = page in ['auto_replies', 'scheduled_messages', 'group_bottom_button'] %}
+                        <li class="nav-item">
+                            <button class="sidebar-group-toggle {% if grp_auto_active %}active-group{% endif %}"
+                                    type="button"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#sg_automation"
+                                    aria-expanded="{{ 'true' if grp_auto_active else 'false' }}">
+                                <i class="fa-solid fa-robot group-icon"></i>
+                                群组自动化
+                                <i class="fa-solid fa-chevron-down sidebar-chevron"></i>
+                            </button>
+                            <div class="collapse{% if grp_auto_active %} show{% endif %}" id="sg_automation">
+                                <ul class="nav flex-column sidebar-submenu">
+                                    <li><a href="/core/group/{{ current_group.id }}/auto_replies" class="nav-link {% if page == 'auto_replies' %}active{% endif %}"><i class="fa-solid fa-reply"></i> 自动回复</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/scheduled_messages" class="nav-link {% if page == 'scheduled_messages' %}active{% endif %}"><i class="fa-solid fa-clock"></i> 定时消息</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/group_bottom_button" class="nav-link {% if page == 'group_bottom_button' %}active{% endif %}"><i class="fa-solid fa-hand-pointer"></i> 底部按钮</a></li>
+                                </ul>
+                            </div>
+                        </li>
+
+                        <!-- Group Security (accordion) -->
+                        {% set grp_sec_active = page in ['entry_exit_settings', 'spam_protection', 'keyword_filter', 'forced_channel_subscription', 'inactive_user_settings'] %}
+                        <li class="nav-item">
+                            <button class="sidebar-group-toggle {% if grp_sec_active %}active-group{% endif %}"
+                                    type="button"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#sg_security"
+                                    aria-expanded="{{ 'true' if grp_sec_active else 'false' }}">
+                                <i class="fa-solid fa-shield group-icon"></i>
+                                群组安全
+                                <i class="fa-solid fa-chevron-down sidebar-chevron"></i>
+                            </button>
+                            <div class="collapse{% if grp_sec_active %} show{% endif %}" id="sg_security">
+                                <ul class="nav flex-column sidebar-submenu">
+                                    <li><a href="/core/group/{{ current_group.id }}/entry_exit_settings" class="nav-link {% if page == 'entry_exit_settings' %}active{% endif %}"><i class="fa-solid fa-user-shield"></i> 进退群设置</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/spam_protection" class="nav-link {% if page == 'spam_protection' %}active{% endif %}"><i class="fa-solid fa-shield-virus"></i> 垃圾防护</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/keyword_filter" class="nav-link {% if page == 'keyword_filter' %}active{% endif %}"><i class="fa-solid fa-filter"></i> 关键词过滤</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/forced_channel_subscription" class="nav-link {% if page == 'forced_channel_subscription' %}active{% endif %}"><i class="fa-solid fa-rss"></i> 强制订阅</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/inactive_user_settings" class="nav-link {% if page == 'inactive_user_settings' %}active{% endif %}"><i class="fa-solid fa-user-clock"></i> 不活跃用户</a></li>
+                                </ul>
+                            </div>
+                        </li>
+
+                        <!-- Group Features (accordion) -->
+                        {% set grp_feat_active = page in ['timed_group_control', 'invitation_activity', 'member_level', 'sync_group_messages', 'sync_message_logs', 'plugins', 'backup'] %}
+                        <li class="nav-item">
+                            <button class="sidebar-group-toggle {% if grp_feat_active %}active-group{% endif %}"
+                                    type="button"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#sg_features"
+                                    aria-expanded="{{ 'true' if grp_feat_active else 'false' }}">
+                                <i class="fa-solid fa-layer-group group-icon"></i>
+                                群组功能
+                                <i class="fa-solid fa-chevron-down sidebar-chevron"></i>
+                            </button>
+                            <div class="collapse{% if grp_feat_active %} show{% endif %}" id="sg_features">
+                                <ul class="nav flex-column sidebar-submenu">
+                                    <li><a href="/core/group/{{ current_group.id }}/timed_group_control" class="nav-link {% if page == 'timed_group_control' %}active{% endif %}"><i class="fa-solid fa-clock"></i> 定时开关群</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/invitation_activity" class="nav-link {% if page == 'invitation_activity' %}active{% endif %}"><i class="fa-solid fa-user-plus"></i> 邀请活动</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/plugins" class="nav-link {% if page == 'plugins' %}active{% endif %}"><i class="fa-solid fa-puzzle-piece"></i> 插件开关</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/backup" class="nav-link {% if page == 'backup' %}active{% endif %}"><i class="fa-solid fa-database"></i> 备份还原</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/member_level" class="nav-link {% if page == 'member_level' %}active{% endif %}"><i class="fa-solid fa-medal"></i> 成员等级</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/sync_group_messages" class="nav-link {% if page == 'sync_group_messages' %}active{% endif %}"><i class="fa-solid fa-sync"></i> 同步设置</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/sync_message_logs" class="nav-link {% if page == 'sync_message_logs' %}active{% endif %}"><i class="fa-solid fa-list"></i> 同步日志</a></li>
+                                </ul>
+                            </div>
+                        </li>
+
+                        <!-- Analytics & Monitoring (accordion) -->
+                        {% set grp_analytics_active = page in ['message_statistics', 'user_name_change'] %}
+                        <li class="nav-item">
+                            <button class="sidebar-group-toggle {% if grp_analytics_active %}active-group{% endif %}"
+                                    type="button"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#sg_analytics"
+                                    aria-expanded="{{ 'true' if grp_analytics_active else 'false' }}">
+                                <i class="fa-solid fa-chart-bar group-icon"></i>
+                                统计 &amp; 监控
+                                <i class="fa-solid fa-chevron-down sidebar-chevron"></i>
+                            </button>
+                            <div class="collapse{% if grp_analytics_active %} show{% endif %}" id="sg_analytics">
+                                <ul class="nav flex-column sidebar-submenu">
+                                    <li><a href="/core/group/{{ current_group.id }}/message_statistics" class="nav-link {% if page == 'message_statistics' %}active{% endif %}"><i class="fa-solid fa-chart-line"></i> 消息统计</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/user_name_change" class="nav-link {% if page == 'user_name_change' %}active{% endif %}"><i class="fa-solid fa-user-edit"></i> 改名监控</a></li>
+                                </ul>
+                            </div>
+                        </li>
+
+                        <!-- Points & Activities (accordion) -->
+                        {% set grp_points_active = page in ['points_rules', 'points_auto_reply', 'points_shop', 'points_auction', 'points_log', 'points_exchange', 'group_lottery', 'group_votes', 'quiz_games', 'red_packet_settings'] %}
+                        <li class="nav-item">
+                            <button class="sidebar-group-toggle {% if grp_points_active %}active-group{% endif %}"
+                                    type="button"
+                                    data-bs-toggle="collapse"
+                                    data-bs-target="#sg_points"
+                                    aria-expanded="{{ 'true' if grp_points_active else 'false' }}">
+                                <i class="fa-solid fa-coins group-icon"></i>
+                                积分 &amp; 互动
+                                <i class="fa-solid fa-chevron-down sidebar-chevron"></i>
+                            </button>
+                            <div class="collapse{% if grp_points_active %} show{% endif %}" id="sg_points">
+                                <ul class="nav flex-column sidebar-submenu">
+                                    <li><a href="/core/group/{{ current_group.id }}/points_rules" class="nav-link {% if page == 'points_rules' %}active{% endif %}"><i class="fa-solid fa-list-check"></i> 积分规则</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/points_shop" class="nav-link {% if page in ['points_shop', 'points_exchange', 'points_auction'] %}active{% endif %}"><i class="fa-solid fa-store"></i> 积分商城</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/points_auto_reply" class="nav-link {% if page == 'points_auto_reply' %}active{% endif %}"><i class="fa-solid fa-comments-dollar"></i> 积分回复</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/points_log" class="nav-link {% if page == 'points_log' %}active{% endif %}"><i class="fa-solid fa-history"></i> 积分日志</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/group_lottery" class="nav-link {% if page == 'group_lottery' %}active{% endif %}"><i class="fa-solid fa-trophy"></i> 群抽奖</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/group_votes" class="nav-link {% if page == 'group_votes' %}active{% endif %}"><i class="fa-solid fa-square-poll-vertical"></i> 群投票</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/quiz_games" class="nav-link {% if page == 'quiz_games' %}active{% endif %}"><i class="fa-solid fa-brain"></i> 问答游戏</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/red_packet_settings" class="nav-link {% if page == 'red_packet_settings' %}active{% endif %}"><i class="fa-solid fa-gift"></i> 红包</a></li>
+                                </ul>
+                            </div>
+                        </li>
+
+                        <!-- Report Management -->
+                        <li class="nav-item">
+                            <a href="/admin/report_settings" class="nav-link {% if page == 'report_settings' %}active{% endif %}">
+                                <i class="fa-solid fa-flag"></i> 报告管理
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/admin/reports" class="nav-link {% if page == 'report_list' %}active{% endif %}">
+                                <i class="fa-solid fa-list"></i> 报告列表
+                            </a>
+                        </li>
+
+                        <!-- Other Settings -->
+                        <li class="nav-item">
+                            <a href="/core/group/{{ current_group.id }}/other_settings" class="nav-link {% if page == 'other_settings' %}active{% endif %}">
+                                <i class="fa-solid fa-cog"></i> 其他设置
+                            </a>
+                        </li>
+
+                        {% endif %}{# end is_channel / group branch #}
+                        {% endif %}
+                        
+                        <!-- Bot Clones - Global feature, only visible on main instance and to main admins -->
+                        {% if is_main_instance and not session.get('clone_id') %}
+                        <li class="nav-item">
+                            <a href="/core/bot_clones" class="nav-link {% if page == 'bot_clones' %}active{% endif %}">
+                                <i class="fa-solid fa-robot"></i> 机器人克隆
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a href="/core/userbot" class="nav-link {% if page == 'userbot' %}active{% endif %}">
+                                <i class="fa-solid fa-user-secret"></i> 小号登录
+                            </a>
+                        </li>
+                        {% endif %}
+
+                        <li class="nav-item">
+                            <a href="/core/select_group" class="nav-link {% if page == 'select_group' %}active{% endif %}">
+                                <i class="fa-solid fa-layer-group"></i> 选择群组
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+            {% endif %}
+
+            <main class="{% if session.get('logged_in') %}col-md-9 ms-sm-auto col-lg-10{% else %}col-md-12 ms-sm-auto col-lg-12{% endif %} px-md-4">
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+
+    <!-- Global Confirm Dialog (available to all pages) -->
+    <div class="modal fade" id="globalConfirmDialog" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header" id="globalConfirmHeader">
+                    <h5 class="modal-title">
+                        <i class="fa-solid fa-triangle-exclamation me-2" id="globalConfirmIcon"></i>
+                        <span id="globalConfirmTitle">确认操作</span>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="globalConfirmMessage">您确定要执行此操作吗？</div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fa-solid fa-times me-1"></i>取消
+                    </button>
+                    <button type="button" class="btn btn-danger" id="globalConfirmBtn">
+                        <i class="fa-solid fa-check me-1"></i>确认
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Global rich-text link dialog -->
+    <div class="modal fade" id="globalLinkDialog" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fa-solid fa-link me-2"></i>添加链接</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="globalLinkText" class="form-label fw-semibold">链接文字</label>
+                        <input type="text" class="form-control" id="globalLinkText" placeholder="例如：查看详情">
+                        <div class="form-text">选中了编辑器中的文字时，会自动填入这里。</div>
+                    </div>
+                    <div>
+                        <label for="globalLinkUrl" class="form-label fw-semibold">链接地址</label>
+                        <input type="url" class="form-control" id="globalLinkUrl" placeholder="https://example.com 或 tg://...">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="globalLinkConfirmBtn">
+                        <i class="fa-solid fa-check me-1"></i>插入链接
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        // ── Theme management ──────────────────────────────────────────
+        const DESKTOP_BREAKPOINT = 768;
+        function toggleTheme() {
+            const current = document.documentElement.getAttribute('data-bs-theme') || 'light';
+            const next = current === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-bs-theme', next);
+            localStorage.setItem('bh_theme', next);
+            updateThemeIcon(next);
+        }
+        
+        function updateThemeIcon(theme) {
+            const icon = document.getElementById('themeIcon');
+            if (icon) {
+                icon.className = theme === 'dark' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+            }
+        }
+        
+        // Sync icon with already-set theme (set by anti-flash inline script in <head>)
+        updateThemeIcon(document.documentElement.getAttribute('data-bs-theme') || 'light');
+        
+        // ── Responsive sidebar toggle ─────────────────────────────────
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebarMenu');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            const main = document.querySelector('main');
+            
+            if (window.innerWidth < DESKTOP_BREAKPOINT) {
+                // Mobile: slide-in overlay with backdrop
+                const isShowing = sidebar && sidebar.classList.toggle('show');
+                if (backdrop) backdrop.classList.toggle('show', isShowing);
+            } else {
+                // Desktop: collapse sidebar and expand main content
+                const hidden = sidebar && sidebar.classList.toggle('sidebar-hidden');
+                if (main) main.classList.toggle('sidebar-hidden');
+                localStorage.setItem('bh_sidebar_hidden', hidden ? '1' : '0');
+            }
+        }
+        
+        // Restore desktop sidebar collapsed state
+        (function initSidebar() {
+            if (window.innerWidth >= DESKTOP_BREAKPOINT && localStorage.getItem('bh_sidebar_hidden') === '1') {
+                const sidebar = document.getElementById('sidebarMenu');
+                const main = document.querySelector('main');
+                if (sidebar) sidebar.classList.add('sidebar-hidden');
+                if (main) main.classList.add('sidebar-hidden');
+            }
+        })();
+        
+        // ── Global Confirm Dialog ─────────────────────────────────────
+        let _confirmCallback = null;
+        let _richLinkEditor = null;
+        let _richLinkRange = null;
+        
+        /**
+         * Show a themed confirm dialog instead of native window.confirm().
+         * @param {string} message    - Body text shown to the user.
+         * @param {Function} callback - Called if the user clicks confirm.
+         * @param {Object} [opts]     - Optional: { title, isDanger, confirmText }
+         */
+        function showConfirm(message, callback, opts) {
+            opts = opts || {};
+            document.getElementById('globalConfirmTitle').textContent = opts.title || '确认操作';
+            document.getElementById('globalConfirmMessage').textContent = message;
+            
+            const btn = document.getElementById('globalConfirmBtn');
+            const header = document.getElementById('globalConfirmHeader');
+            const icon = document.getElementById('globalConfirmIcon');
+            
+            // Style based on danger flag
+            if (opts.isDanger !== false) {
+                btn.className = 'btn btn-danger';
+                header.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+                header.style.color = '#fff';
+                icon.className = 'fa-solid fa-triangle-exclamation me-2';
+            } else {
+                btn.className = 'btn btn-primary';
+                header.style.background = 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)';
+                header.style.color = '#fff';
+                icon.className = 'fa-solid fa-question-circle me-2';
+            }
+            btn.innerHTML = '<i class="fa-solid fa-check me-1"></i>' + (opts.confirmText || '确认');
+            
+            _confirmCallback = callback;
+            const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('globalConfirmDialog'));
+            modal.show();
+        }
+
+        function showRichLinkDialog(editor) {
+            if (!editor) return;
+            _richLinkEditor = editor;
+            _richLinkRange = null;
+            const selection = window.getSelection();
+            if (selection && selection.rangeCount) {
+                const range = selection.getRangeAt(0);
+                if (editor.contains(range.commonAncestorContainer)) {
+                    _richLinkRange = range.cloneRange();
+                }
+            }
+            document.getElementById('globalLinkText').value = selection ? selection.toString() : '';
+            document.getElementById('globalLinkUrl').value = '';
+            const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('globalLinkDialog'));
+            modal.show();
+            setTimeout(() => document.getElementById('globalLinkText').focus(), 150);
+        }
+
+        function insertRichLink() {
+            const text = document.getElementById('globalLinkText').value.trim();
+            const url = document.getElementById('globalLinkUrl').value.trim();
+            if (!text) {
+                document.getElementById('globalLinkText').focus();
+                return;
+            }
+            if (!url) {
+                document.getElementById('globalLinkUrl').focus();
+                return;
+            }
+            if (!_richLinkEditor || !_richLinkRange) return;
+            _richLinkEditor.focus();
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(_richLinkRange);
+            const range = selection.getRangeAt(0);
+            range.deleteContents();
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.textContent = text;
+            range.insertNode(anchor);
+            range.setStartAfter(anchor);
+            range.collapse(true);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('globalLinkDialog')).hide();
+            _richLinkEditor = null;
+            _richLinkRange = null;
+        }
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            const confirmBtn = document.getElementById('globalConfirmBtn');
+            if (confirmBtn) {
+                confirmBtn.addEventListener('click', function() {
+                    if (_confirmCallback) {
+                        _confirmCallback();
+                        _confirmCallback = null;
+                    }
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('globalConfirmDialog'));
+                    if (modal) modal.hide();
+                });
+            }
+            const linkConfirmBtn = document.getElementById('globalLinkConfirmBtn');
+            if (linkConfirmBtn) linkConfirmBtn.addEventListener('click', insertRichLink);
+        });
+        
+        // ── Toast notification system ─────────────────────────────────
+        /**
+         * Show a themed toast notification.
+         * @param {string} message
+         * @param {string} type  - 'success' | 'error' | 'danger' | 'warning' | 'info'
+         */
+        function showToast(message, type) {
+            type = type || 'info';
+            if (type === 'error') type = 'danger';
+            
+            // Use globalToast from components.html if present, else fallback
+            const toastEl = document.getElementById('globalToast');
+            if (toastEl) {
+                const toastIcon = document.getElementById('toastIcon');
+                const toastTitle = document.getElementById('toastTitle');
+                const toastBody = document.getElementById('toastBody');
+                const toastHeader = toastEl.querySelector('.toast-header');
+                
+                toastHeader.classList.remove('bg-success', 'bg-danger', 'bg-warning', 'bg-info', 'text-white');
+                toastIcon.className = 'me-2';
+                
+                if (type === 'success') {
+                    toastHeader.classList.add('bg-success', 'text-white');
+                    toastIcon.classList.add('fas', 'fa-check-circle');
+                    toastTitle.textContent = '成功';
+                } else if (type === 'danger') {
+                    toastHeader.classList.add('bg-danger', 'text-white');
+                    toastIcon.classList.add('fas', 'fa-exclamation-circle');
+                    toastTitle.textContent = '错误';
+                } else if (type === 'warning') {
+                    toastHeader.classList.add('bg-warning');
+                    toastIcon.classList.add('fas', 'fa-exclamation-triangle');
+                    toastTitle.textContent = '警告';
+                } else {
+                    toastHeader.classList.add('bg-info', 'text-white');
+                    toastIcon.classList.add('fas', 'fa-info-circle');
+                    toastTitle.textContent = '提示';
+                }
+                toastBody.textContent = message;
+                
+                const toast = bootstrap.Toast.getOrCreateInstance(toastEl, { autohide: true, delay: 4000 });
+                toast.show();
+                return;
+            }
+            
+            // Fallback: create a floating alert using CSS variables
+            let container = document.getElementById('toastContainer');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'toastContainer';
+                container.style.cssText = 'position:fixed;top:70px;right:20px;z-index:9999;min-width:300px;max-width:400px;';
+                document.body.appendChild(container);
+            }
+            
+            const toast = document.createElement('div');
+            toast.className = 'alert alert-' + type + ' alert-dismissible fade show';
+            toast.style.cssText = 'box-shadow:0 4px 16px rgba(0,0,0,0.18);margin-bottom:10px;border-radius:10px;';
+            
+            const icons = { success: 'fa-check-circle', danger: 'fa-exclamation-circle', warning: 'fa-exclamation-triangle', info: 'fa-info-circle' };
+            const iconClass = icons[type] || icons.info;
+            toast.innerHTML = '<i class="fas ' + iconClass + ' me-2"></i>' + message +
+                '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+            
+            container.appendChild(toast);
+            setTimeout(function() {
+                toast.classList.remove('show');
+                setTimeout(function() { toast.remove(); }, 150);
+            }, 4000);
+        }
+        
+        // ── postApi helper (uses toast instead of alert) ──────────────
+        async function postApi(url, data) {
+            try {
+                let res = await fetch(url, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(data)
+                });
+                let json = await res.json();
+                if (json.status === 'ok') {
+                    showToast('操作成功', 'success');
+                    setTimeout(() => location.reload(), 800);
+                } else {
+                    showToast('操作失败: ' + (json.msg || '未知错误'), 'danger');
+                }
+            } catch (e) {
+                showToast('网络请求错误', 'danger');
+            }
+        }
+        
+        // ── Inline save feedback ──────────────────────────────────────
+        /**
+         * Show an inline "✅ 已保存" message next to a save button.
+         * The message auto-disappears after 1.5 s.
+         * @param {HTMLElement|string} btnOrId  - Save button element or its id.
+         * @param {string} [msg]                - Message text (default "已保存").
+         * @param {string} [type]               - 'success' | 'danger' (default 'success').
+         */
+        function showInlineSave(btnOrId, msg, type) {
+            const btn = typeof btnOrId === 'string' ? document.getElementById(btnOrId) : btnOrId;
+            if (!btn) return;
+            msg = msg || '已保存';
+            type = type || 'success';
+            
+            // Remove any existing feedback
+            const existing = btn.parentElement.querySelector('.inline-save-feedback');
+            if (existing) existing.remove();
+            
+            const span = document.createElement('span');
+            span.className = 'inline-save-feedback ms-2 fw-semibold';
+            span.style.cssText = 'font-size:0.82rem;transition:opacity 0.4s;';
+            span.style.color = type === 'success' ? '#16a34a' : '#dc2626';
+            span.textContent = (type === 'success' ? '✅ ' : '❌ ') + msg;
+            btn.insertAdjacentElement('afterend', span);
+            
+            setTimeout(function() {
+                span.style.opacity = '0';
+                setTimeout(function() { span.remove(); }, 400);
+            }, 1500);
+        }
+    </script>
+<script>
+// Default avatars are already visible in HTML. Bounded progressive loading
+// never delays rendering or retries a failed Telegram fetch on every refresh.
+document.addEventListener('DOMContentLoaded', () => {
+    const groups = new Map();
+    document.querySelectorAll('img[data-tg-photo]').forEach(img => {
+        const url = img.dataset.tgPhoto;
+        if (!groups.has(url)) groups.set(url, []);
+        groups.get(url).push(img);
+    });
+    const queue = Array.from(groups.entries());
+    async function load(url, images) {
+        for (let attempt = 0; attempt < 6; attempt++) {
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 2000);
+            try {
+                const res = await fetch(url, {signal: controller.signal, cache: 'no-store'});
+                if (!res.ok) return;
+                const state = res.headers.get('X-Avatar-State');
+                if (state === 'ready') {
+                    const objectUrl = URL.createObjectURL(await res.blob());
+                    images.forEach(img => {img.src = objectUrl;});
+                    // Retain until navigation; at most one bounded avatar per URL.
+                    window.addEventListener('pagehide', () => URL.revokeObjectURL(objectUrl), {once: true});
+                    return;
+                }
+                if (!['pending', 'busy'].includes(state)) return;
+            } catch (_) { return; }
+            finally { clearTimeout(timeout); }
+            await new Promise(resolve => setTimeout(resolve, 750));
+        }
+    }
+    async function worker() {
+        while (queue.length) { const [url, images] = queue.shift(); await load(url, images); }
+    }
+    const workers = Math.min(4, queue.length);
+    for (let i = 0; i < workers; i++) worker();
+});
+</script>
+</body>
+</html>

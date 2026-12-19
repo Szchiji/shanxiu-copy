@@ -1,0 +1,294 @@
+{% extends "base.html" %}
+{% from "components.html" import toast_notification, loading_spinner, feature_description %}
+{% block content %}
+{{ toast_notification() }}
+{{ loading_spinner() }}
+
+<div class="page-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-flag me-2"></i>报告管理</h4>
+            <p class="mb-0 opacity-75" style="font-size: 0.85rem;">配置报告系统的频道、问题模板与审核奖励</p>
+        </div>
+        <a href="{{ url_for('report_admin.report_list') }}" class="btn btn-outline-secondary btn-sm">查看报告列表</a>
+    </div>
+</div>
+
+{% call feature_description('report_settings') %}
+<ul>
+    <li>设置<strong>管理员审核群组</strong>，举报提交后审核消息将发送到该群；设置<strong>报告展示频道</strong>，审核通过的举报将自动发布。</li>
+    <li><strong>机器人问答模板</strong>：自定义 Bot 与用户的交互问题，支持拖拽排序，可标记必填与跳过。</li>
+    <li><strong>推送展示内容</strong>：自定义频道发布的模板，支持占位符（如 <code>{answers}</code>、<code>{q1}</code>）和 Telegram HTML 标签。</li>
+    <li><strong>审核通过积分奖励</strong>：举报被管理员通过后，可自动向提交者发放指定积分。</li>
+</ul>
+{% endcall %}
+
+<form method="POST" id="reportSettingsForm" onsubmit="serializeQuestions()">
+        {# Hidden field that receives the serialised questions JSON #}
+        <input type="hidden" name="questions_json" id="questions_json">
+
+        {# ── Section 1: Channel & Group ── #}
+        <div class="card mb-4">
+            <div class="card-header"><i class="fa-solid fa-bullhorn me-2"></i>频道与群组配置</div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">管理员审核群组 ID</label>
+                    <input type="text" class="form-control" name="admin_group_id"
+                           id="admin_group_id"
+                           value="{{ settings.admin_group_id }}"
+                           placeholder="例如 -1001234567890">
+                    <div class="form-text">报告提交后，审核消息将发送到此群组。</div>
+                    {% if settings.admin_group_id %}
+                    <div class="mt-1 small">
+                        当前已配置：<code>{{ settings.admin_group_id }}</code>
+                        {% set ns = namespace(found=false) %}
+                        {% for g in all_groups %}
+                          {% if not ns.found and g.chat_id == settings.admin_group_id %}
+                            &nbsp;→&nbsp;<b>{{ g.title }}</b>
+                            {% set ns.found = true %}
+                          {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">报告展示频道 ID / 用户名</label>
+                    <input type="text" class="form-control" name="report_channel"
+                           id="report_channel"
+                           value="{{ settings.report_channel }}"
+                           placeholder="例如 @shanxiu_reports 或 -1009876543210">
+                    <div class="form-text">审核通过的报告将发布到此频道。输入机器人已加入频道的数字 ID，或从下方列表中选择。</div>
+                    {% if settings.report_channel %}
+                    <div class="mt-1 small">
+                        当前已配置：<code>{{ settings.report_channel }}</code>
+                        {% set ns = namespace(found=false) %}
+                        {% for g in all_groups %}
+                          {% if not ns.found and g.chat_id == settings.report_channel %}
+                            &nbsp;→&nbsp;<b>{{ g.title }}</b>
+                            {% set ns.found = true %}
+                          {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    {% set channel_choices = all_groups | selectattr('type', 'equalto', 'channel') | list %}
+                    {% if channel_choices %}
+                    <details class="mt-2">
+                        <summary class="form-label small text-muted mb-2" style="cursor:pointer;">从已知频道中选择：</summary>
+                        <div class="list-group list-group-flush border rounded" style="max-height:180px;overflow-y:auto">
+                            {% for g in channel_choices %}
+                            <button type="button"
+                                    class="list-group-item list-group-item-action py-1 px-2 small{% if g.chat_id == settings.report_channel %} active{% endif %}"
+                                    onclick="document.getElementById('report_channel').value='{{ g.chat_id }}'">
+                                {{ g.title }}&nbsp;<span class="text-muted">{{ g.chat_id }}</span>
+                            </button>
+                            {% endfor %}
+                        </div>
+                    </details>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        {# ── Section 2: Dynamic Questions ── #}
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-robot me-2"></i>机器人问答模板</span>
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="addQuestion()">
+                    ＋ 添加问题
+                </button>
+            </div>
+            <div class="card-body p-0">
+                <div id="questionList" class="list-group list-group-flush">
+                    {% for q in questions %}
+                    <div class="list-group-item question-row">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="text-muted drag-handle" style="cursor:grab;font-size:1.2rem">⠿</span>
+                            <input type="text" class="form-control q-text"
+                                   value="{{ q.text }}" placeholder="输入问题内容…" required>
+                            <div class="form-check form-switch ms-2 mb-0 text-nowrap">
+                                <input class="form-check-input q-required" type="checkbox"
+                                       {% if q.required %}checked{% endif %}>
+                                <label class="form-check-label small">必填</label>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-danger ms-1"
+                                    onclick="removeQuestion(this)" title="删除此问题">🗑</button>
+                        </div>
+                        <div class="mt-2 ps-4">
+                            <input type="text" class="form-control form-control-sm q-hint"
+                                   value="{{ q.hint or '' }}"
+                                   placeholder="💡 填写提示（选填）：告诉用户该如何回答此问题，例如：请输入 YYYY-MM-DD 格式的日期">
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% if not questions %}
+                <div id="emptyHint" class="text-muted small p-3">暂无问题，点击「添加问题」开始配置。</div>
+                {% endif %}
+            </div>
+            <div class="card-footer text-muted small">
+                拖拽 ⠿ 可调整顺序；未勾选「必填」时，用户在 Bot 中可输入 <code>-</code> 跳过该步骤。
+                每道题下方可填写「填写提示」，用户回答时会看到该提示，帮助其正确填写内容。
+            </div>
+        </div>
+
+        {# ── Section 3: Push Content ── #}
+        <div class="card mb-4">
+            <div class="card-header"><i class="fa-solid fa-paper-plane me-2"></i>推送展示内容设置</div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">拍照步骤提示语</label>
+                    <input type="text" class="form-control" name="report_photo_prompt"
+                           value="{{ settings.report_photo_prompt }}"
+                           placeholder="例如：请发送预约聊天截图或付款截图 📷（必填）">
+                    <div class="form-text">启用拍照步骤时，Bot 将发送此提示引导用户上传照片。</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">频道推送模板</label>
+                    <textarea class="form-control font-monospace" name="report_push_template"
+                              rows="6" style="font-size:.85rem">{{ settings.report_push_template }}</textarea>
+                    <div class="form-text">
+                        可用占位符：<code>{report_id}</code> – 报告编号；
+                        <code>{answers}</code> – 所有问答内容（自动格式化）；
+                        <code>{q1}</code>、<code>{q2}</code>… – 第 N 个问题的答案（单独引用）。
+                        支持 Telegram HTML 标签（<code>&lt;b&gt;</code>、<code>&lt;a&gt;</code> 等）。
+                    </div>
+                </div>
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" id="reportRequirePhoto"
+                           name="report_require_photo"
+                           {% if settings.report_require_photo != 'false' %}checked{% endif %}>
+                    <label class="form-check-label" for="reportRequirePhoto">
+                        要求用户提交照片
+                    </label>
+                </div>
+                <div class="form-text mb-3">
+                    开启后，用户完成所有问答后，Bot 将要求其上传预约聊天截图或付款截图方可提交；关闭后，Bot 将跳过此步骤。
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="reportPushMedia"
+                           name="report_push_media"
+                           {% if settings.report_push_media != 'false' %}checked{% endif %}>
+                    <label class="form-check-label" for="reportPushMedia">
+                        推送时附带多媒体（截图）
+                    </label>
+                </div>
+                <div class="form-text mt-1">
+                    关闭后，频道推送仅发送文字内容（即使用户已上传照片）。
+                </div>
+            </div>
+        </div>
+
+        {# ── Section 4: Approval Points Reward ── #}
+        <div class="card mb-4">
+            <div class="card-header"><i class="fa-solid fa-gift me-2"></i>审核通过积分奖励</div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">通过后奖励积分数</label>
+                    <input type="number" class="form-control" name="report_approval_points"
+                           value="{{ settings.report_approval_points or 0 }}" min="0"
+                           placeholder="例如：50，填 0 表示不奖励">
+                    <div class="form-text">报告被管理员审核通过后，自动向提交者奖励指定积分。填 0 表示不启用。</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">积分所在群组</label>
+                    <input type="text" class="form-control" name="report_points_group_id"
+                           id="report_points_group_id"
+                           value="{{ settings.report_points_group_id }}"
+                           placeholder="例如 -1001234567890">
+                    <div class="form-text">积分将记录到此群组的积分体系中。填写群组的数字 ID。</div>
+                </div>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">💾 保存所有设置</button>
+</form>
+
+<script>
+/* ── Drag-to-reorder via HTML5 DnD ── */
+(function () {
+    let draggingEl = null;
+    const list = document.getElementById('questionList');
+
+    list.addEventListener('dragstart', e => {
+        draggingEl = e.target.closest('.question-row');
+        if (draggingEl) draggingEl.classList.add('opacity-50');
+    });
+    list.addEventListener('dragover', e => {
+        e.preventDefault();
+        const target = e.target.closest('.question-row');
+        if (target && target !== draggingEl) {
+            const rect = target.getBoundingClientRect();
+            const after = e.clientY > rect.top + rect.height / 2;
+            list.insertBefore(draggingEl, after ? target.nextSibling : target);
+        }
+    });
+    list.addEventListener('dragend', () => {
+        if (draggingEl) { draggingEl.classList.remove('opacity-50'); draggingEl = null; }
+    });
+    // Make rows draggable when handle is grabbed
+    list.addEventListener('mousedown', e => {
+        if (e.target.classList.contains('drag-handle')) {
+            e.target.closest('.question-row').draggable = true;
+        }
+    });
+    list.addEventListener('mouseup', e => {
+        const row = e.target.closest('.question-row');
+        if (row) row.draggable = false;
+    });
+})();
+
+function addQuestion() {
+    const list = document.getElementById('questionList');
+    const hint = document.getElementById('emptyHint');
+    if (hint) hint.remove();
+
+    const row = document.createElement('div');
+    row.className = 'list-group-item question-row';
+    row.innerHTML = `
+        <div class="d-flex align-items-center gap-2">
+            <span class="text-muted drag-handle" style="cursor:grab;font-size:1.2rem">⠿</span>
+            <input type="text" class="form-control q-text" placeholder="输入问题内容…" required>
+            <div class="form-check form-switch ms-2 mb-0 text-nowrap">
+                <input class="form-check-input q-required" type="checkbox" checked>
+                <label class="form-check-label small">必填</label>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-danger ms-1"
+                    onclick="removeQuestion(this)" title="删除此问题">🗑</button>
+        </div>
+        <div class="mt-2 ps-4">
+            <input type="text" class="form-control form-control-sm q-hint"
+                   placeholder="💡 填写提示（选填）：告诉用户该如何回答此问题，例如：请输入 YYYY-MM-DD 格式的日期">
+        </div>`;
+    list.appendChild(row);
+    row.querySelector('.q-text').focus();
+}
+
+function removeQuestion(btn) {
+    btn.closest('.question-row').remove();
+}
+
+function serializeQuestions() {
+    const questions = [];
+    document.querySelectorAll('.question-row').forEach(row => {
+        const text = row.querySelector('.q-text').value.trim();
+        const required = row.querySelector('.q-required').checked;
+        const hintEl = row.querySelector('.q-hint');
+        const hint = hintEl ? hintEl.value.trim() : '';
+        if (text) questions.push({ text, required, hint });
+    });
+    document.getElementById('questions_json').value = JSON.stringify(questions);
+}
+</script>
+
+{% with messages = get_flashed_messages() %}
+{% if messages %}
+<script>
+window.addEventListener('DOMContentLoaded', function() {
+    {% for message in messages %}
+    showToast({{ message | tojson }}, 'success');
+    {% endfor %}
+});
+</script>
+{% endif %}
+{% endwith %}
+{% endblock %}

@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% from "components.html" import toast_notification, loading_spinner, feature_description %}
+{% block content %}
+{{ toast_notification() }}
+{{ loading_spinner() }}
+
+<style>
+.btn {
+        font-size: 0.85rem;
+        padding: 0.5rem 0.75rem;
+        transition: all 0.3s ease;
+    }
+    
+    @media (min-width: 768px) {
+        .btn {
+            font-size: 0.9rem;
+            padding: 0.6rem 1rem;
+        }
+    }
+    
+    .field-item {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 10px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        transition: all 0.3s ease;
+        animation: slideIn 0.5s ease-out;
+    }
+    
+    @media (min-width: 768px) {
+        .field-item {
+            border-radius: 10px;
+            padding: 1.5rem;
+        }
+    }
+    
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateX(-30px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+    
+    .field-item:hover {
+        border-color: rgba(59, 130, 246, 0.3);
+        box-shadow: var(--hover-shadow);
+    }
+    
+    .add-field-btn {
+        border: 2px dashed var(--accent);
+        background: transparent;
+        color: var(--accent);
+        padding: 1rem;
+        border-radius: 12px;
+        transition: all 0.3s ease;
+        font-weight: 600;
+    }
+    
+    @media (min-width: 768px) {
+        .add-field-btn {
+            padding: 1.5rem;
+            border-radius: 10px;
+        }
+    }
+    
+    .add-field-btn:hover {
+        background: var(--accent);
+        color: white;
+        border-color: transparent;
+    }
+    
+    .delete-field-btn {
+        transition: all 0.3s ease;
+        font-size: 1rem;
+    }
+    
+    @media (min-width: 768px) {
+        .delete-field-btn {
+            font-size: 1.2rem;
+        }
+    }
+    
+    .delete-field-btn:hover {
+        transform: rotate(90deg) scale(1.2);
+    }
+    
+    .form-control {
+        font-size: 0.85rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: 8px;
+    }
+    
+    @media (min-width: 768px) {
+        .form-control {
+            font-size: 0.9rem;
+            padding: 0.6rem 1rem;
+            border-radius: 10px;
+        }
+    }
+    
+    label.small {
+        font-size: 0.75rem;
+    }
+    
+    @media (min-width: 768px) {
+        label.small {
+            font-size: 0.8rem;
+        }
+    }
+</style>
+
+<div class="page-header-fields">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-list-check me-2"></i>字段配置</h4>
+            <p class="mb-0 opacity-75" style="font-size: 0.85rem;">自定义用户资料的字段结构，如身高、年龄、地区等</p>
+        </div>
+        <button class="btn btn-light fw-bold px-4" onclick="saveFields()">
+            <i class="fa-solid fa-save me-2"></i>保存配置
+        </button>
+    </div>
+</div>
+
+{% call feature_description('fields') %}
+<ul>
+    <li>自定义用户资料档案的字段结构，例如：身高、年龄、城市、职业等。</li>
+    <li>每个字段需设置<strong>字段名（key）</strong>、<strong>显示名（label）</strong>和<strong>类型</strong>（文本/数字/单选等）。</li>
+    <li>配置后群成员使用 <code>/profile</code> 命令可查看和填写自己的资料。</li>
+    <li>字段顺序影响资料卡的展示顺序，可拖拽调整。</li>
+</ul>
+{% endcall %}
+
+<div class="card shadow-sm border-0" style="border-radius: 15px;">
+    <div class="card-body p-4">
+        <div id="fields-con"></div>
+        <button class="add-field-btn w-100 btn mt-3" onclick="addField()">
+            <i class="fa-solid fa-plus-circle me-2"></i>添加新字段
+        </button>
+    </div>
+</div>
+
+<script>
+    let fields = JSON.parse({{ fields_json|tojson }});
+    const container = document.getElementById('fields-con');
+
+    function render() {
+        container.innerHTML = '';
+        fields.forEach((f, i) => {
+            container.innerHTML += `
+            <div class="field-item row g-3 align-items-center">
+                <div class="col-md-3">
+                    <label class="small text-muted fw-bold">
+                        <i class="fa-solid fa-key me-1"></i>字段名 (key)
+                    </label>
+                    <input class="form-control" value="${f.key}" oninput="fields[${i}].key=this.value" placeholder="例: region">
+                </div>
+                <div class="col-md-3">
+                    <label class="small text-muted fw-bold">
+                        <i class="fa-solid fa-tag me-1"></i>显示名 (label)
+                    </label>
+                    <input class="form-control" value="${f.label}" oninput="fields[${i}].label=this.value" placeholder="例: 地区">
+                </div>
+                <div class="col-md-2">
+                    <label class="small text-muted fw-bold">
+                        <i class="fa-solid fa-list me-1"></i>类型
+                    </label>
+                    <select class="form-select" onchange="fields[${i}].type=this.value; render()">
+                        <option value="text" ${f.type=='text'?'selected':''}>文本</option>
+                        <option value="select" ${f.type=='select'?'selected':''}>下拉菜单</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    ${f.type==='select' ? `
+                        <label class="small text-muted fw-bold">
+                            <i class="fa-solid fa-list-ol me-1"></i>选项 (逗号隔开)
+                        </label>
+                        <input class="form-control" value="${(f.options||[]).join(',')}" oninput="fields[${i}].options=this.value.split(',')">
+                    ` : '<div style="height: 58px;"></div>'}
+                </div>
+                <div class="col-md-1 text-end">
+                    <button class="delete-field-btn btn btn-outline-danger" onclick="fields.splice(${i},1);render()" title="删除字段">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </div>`;
+        });
+    }
+
+    function addField() { fields.push({key:'', label:'', type:'text'}); render(); }
+    
+    function saveFields() {
+        // 直接传 fields 列表
+        fetch('/core/api/save_fields', {
+            method:'POST', 
+            headers:{'Content-Type':'application/json'}, 
+            body:JSON.stringify(fields) 
+        }).then(()=>showToast('字段配置已保存', 'success'));
+    }
+
+    render();
+</script>
+{% endblock %}

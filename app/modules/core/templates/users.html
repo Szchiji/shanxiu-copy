@@ -1,0 +1,1122 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+.search-box {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 10px;
+        padding: 0.5rem;
+        margin-bottom: 1rem;
+    }
+    
+    @media (min-width: 768px) {
+        .search-box {
+            margin-bottom: 1.5rem;
+        }
+    }
+    
+    .table-container {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 10px;
+        overflow: hidden;
+    }
+    
+    @media (min-width: 768px) {
+        .table-container {
+            border-radius: 14px;
+        }
+    }
+    
+    /* Mobile-friendly table */
+    .table {
+        font-size: 0.85rem;
+        color: var(--text-primary);
+        margin-bottom: 0;
+    }
+    
+    @media (min-width: 768px) {
+        .table {
+            font-size: 0.9rem;
+        }
+    }
+    
+    .table th, .table td {
+        padding: 0.5rem 0.75rem;
+        vertical-align: middle;
+        border-color: var(--border-color);
+    }
+    
+    @media (min-width: 768px) {
+        .table th, .table td {
+            padding: 0.75rem 1rem;
+        }
+    }
+    
+    /* Hide some columns on mobile */
+    @media (max-width: 767px) {
+        .hide-mobile {
+            display: none !important;
+        }
+    }
+    
+    .action-btn {
+        transition: all 0.3s ease;
+        border-radius: 6px;
+        padding: 0.25rem 0.5rem;
+        font-size: 0.8rem;
+    }
+    
+    @media (min-width: 768px) {
+        .action-btn {
+            border-radius: 6px;
+            padding: 0.4rem 0.8rem;
+            font-size: 0.85rem;
+        }
+    }
+    
+    .modal-content {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 14px;
+    }
+    
+    @media (min-width: 768px) {
+        .modal-content {
+            border-radius: 10px;
+        }
+    }
+    
+    .modal-header {
+        background: var(--primary-gradient);
+        color: white;
+        border-radius: 14px 14px 0 0;
+        padding: 1rem 1.25rem;
+        border-bottom: none;
+    }
+    
+    @media (min-width: 768px) {
+        .modal-header {
+            border-radius: 16px 16px 0 0;
+            padding: 1.25rem 1.5rem;
+        }
+    }
+    
+    .modal-body {
+        background: var(--bg-card);
+        color: var(--text-secondary);
+    }
+    
+    .modal-footer {
+        background: var(--bg-card);
+        border-top: 1px solid var(--border-color);
+    }
+
+    .badge-status {
+        padding: 0.3rem 0.6rem;
+        font-weight: 600;
+        border-radius: 15px;
+        font-size: 0.75rem;
+    }
+    
+    @media (min-width: 768px) {
+        .badge-status {
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+    }
+
+    /* User avatar (generated initials-based) */
+    .user-avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 0.85rem;
+        color: #fff;
+        flex-shrink: 0;
+    }
+
+    /* Mobile-specific button adjustments */
+    .btn-add-new {
+        padding: 0.4rem 0.8rem;
+        font-size: 0.85rem;
+    }
+    
+    @media (min-width: 768px) {
+        .btn-add-new {
+            padding: 0.5rem 1.5rem;
+            font-size: 1rem;
+        }
+    }
+
+    /* Search input */
+    .search-input {
+        min-width: 150px;
+    }
+
+    /* Form labels */
+    .form-label {
+        font-size: 0.85rem;
+        margin-bottom: 0.3rem;
+    }
+    
+    @media (min-width: 768px) {
+        .form-label {
+            font-size: 0.95rem;
+            margin-bottom: 0.5rem;
+        }
+    }
+
+    /* Modal body padding */
+    .modal-body {
+        padding: 1rem !important;
+    }
+    
+    @media (min-width: 768px) {
+        .modal-body {
+            padding: 1.5rem !important;
+        }
+    }
+
+    /* Batch bar — same pattern as 定时消息 */
+    .batch-bar {
+        background: rgba(59, 130, 246, 0.08);
+        border: 1px solid rgba(59, 130, 246, 0.28);
+        border-radius: 10px;
+        padding: 0.5rem 1rem;
+        margin-bottom: 1rem;
+        display: none;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+    .batch-bar.visible {
+        display: flex;
+    }
+    .batch-bar .selected-count {
+        font-weight: 600;
+        color: var(--text-secondary);
+        margin-right: 0.5rem;
+    }
+
+    .user-name-cell {
+        min-width: 120px;
+        max-width: 200px;
+    }
+    .profile-cell {
+        max-width: 120px;
+    }
+</style>
+
+<div class="page-header">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-users me-2"></i>认证用户管理</h4>
+            <p class="mb-0 opacity-75" style="font-size: 0.85rem;">管理群组已认证的用户，支持导入导出和批量操作</p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-success btn-sm" onclick="exportUsers()" title="导出配置">
+                <i class="fa-solid fa-download me-1"></i>导出
+            </button>
+            <button class="btn btn-info btn-sm" onclick="openBulkImport()" title="导入配置">
+                <i class="fa-solid fa-upload me-1"></i>导入
+            </button>
+            <button class="btn btn-outline-light btn-sm" onclick="openCertNoticeSettings()" title="认证事件通知">
+                <i class="fa-solid fa-bell me-1"></i>通知设置
+            </button>
+            <button class="btn btn-light fw-bold btn-add-new" onclick="openAddUser()">
+                <i class="fa-solid fa-plus me-1 me-md-2"></i>添加用户
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Search Box -->
+<div class="search-box">
+    <div class="d-flex align-items-center flex-wrap gap-2">
+        <i class="fa-solid fa-search text-muted ms-2"></i>
+        <input id="searchInput" type="text" class="form-control border-0 shadow-none flex-grow-1 search-input" placeholder="搜索用户名 / TG ID / 资料 / 成员标签..." value="{{ search or '' }}">
+        <button class="btn btn-primary btn-sm" onclick="searchUsers()">
+            <i class="fa-solid fa-search me-1"></i>搜索
+        </button>
+        <button class="btn btn-outline-secondary btn-sm" onclick="clearSearch()">
+            <i class="fa-solid fa-times me-1"></i>清除
+        </button>
+    </div>
+</div>
+
+<!-- Batch Action Bar (same pattern as 定时消息) -->
+<div class="batch-bar" id="bulkToolbar">
+    <span class="selected-count" id="bulkCount">已选 0 个</span>
+    <button class="btn btn-danger btn-sm" onclick="bulkDelete()">
+        <i class="fa-solid fa-trash me-1"></i>批量删除
+    </button>
+    <button class="btn btn-outline-secondary btn-sm ms-auto" onclick="clearBulkSelection()">
+        <i class="fa-solid fa-times me-1"></i>取消选择
+    </button>
+</div>
+
+<div class="table-container">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-3 ps-md-4" style="width:36px;">
+                        <input type="checkbox" id="selectAll" class="form-check-input" title="全选">
+                    </th>
+                    <th>ID</th>
+                    <th>用户</th>
+                    <th class="hide-mobile">成员标签</th>
+                    {% for f in fields %}
+                    <th class="{% if not loop.first %}hide-mobile{% endif %}">{{ f.label }}</th>
+                    {% endfor %}
+                    <th>状态</th>
+                    <th>过期时间</th>
+                    <th class="text-end pe-3 pe-md-4">操作</th>
+                </tr>
+            </thead>
+            <tbody id="userTable">
+                {% for user in users %}
+                <tr>
+                    <td class="ps-3 ps-md-4">
+                        <input type="checkbox" class="form-check-input row-select" value="{{ user.id }}" data-tgid="{{ user.tg_id }}" onchange="updateBulkToolbar()">
+                    </td>
+                    <td class="fw-bold text-nowrap">{{ user.tg_id }}</td>
+                    <td class="user-name-cell">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="user-avatar" data-uid="{{ user.tg_id }}">
+                                {{ (user.tg_display_name[:1] if user.tg_display_name else '#')|upper }}
+                            </div>
+                            <div class="list-meta-stack" style="min-width:0;">
+                                <div class="fw-semibold list-text-preview" title="{{ (user.tg_display_name or user.tg_username or user.tg_id)|e }}">
+                                    {{ user.tg_display_name or user.tg_username or ('用户 ' ~ user.tg_id) }}
+                                </div>
+                                {% if user.tg_username %}
+                                <small class="text-muted list-text-preview" title="@{{ user.tg_username|e }}">@{{ user.tg_username }}</small>
+                                {% endif %}
+                                {% if user.member_tag_list %}
+                                <div class="d-flex flex-wrap gap-1 mt-1 d-md-none">
+                                    {% for tag in user.member_tag_list %}
+                                    <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis border">#{{ tag }}</span>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </td>
+                    <td class="hide-mobile">
+                        {% if user.member_tag_list %}
+                        <div class="d-flex flex-wrap gap-1">
+                            {% for tag in user.member_tag_list %}
+                            <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis border" title="#{{ tag|e }}">#{{ tag }}</span>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <span class="text-muted">-</span>
+                        {% endif %}
+                    </td>
+                    {% for field in fields %}
+                    {% set pval = user.profile_dict.get(field.key, '') %}
+                    <td class="profile-cell {% if not loop.first %}hide-mobile{% endif %}">
+                        <span class="list-text-preview" title="{{ pval|e }}">{% if pval %}{{ pval }}{% else %}<span class="text-muted">-</span>{% endif %}</span>
+                    </td>
+                    {% endfor %}
+                    <td>
+                        {% if user.is_banned %}
+                        <span class="badge-status badge bg-danger">封禁</span>
+                        {% elif user.expiration_date %}
+                        <span class="badge-status badge bg-success">正常</span>
+                        {% else %}
+                        <span class="badge-status badge bg-info">永久</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-nowrap">
+                        {% if user.expiration_date %}
+                        {{ user.expiration_date.strftime('%m-%d %H:%M:%S') }}
+                        {% else %}
+                        <span class="text-muted">-</span>
+                        {% endif %}
+                    </td>
+                    <td class="pe-3 pe-md-4">
+                        <div class="d-flex gap-1 align-items-center justify-content-end">
+                            <button class="action-btn btn btn-sm btn-warning text-white" onclick="pushUser({{ user.id }})" title="推送">
+                                <i class="fa-solid fa-bell"></i>
+                            </button>
+                            <button class="action-btn btn btn-sm btn-primary" data-id="{{ user.id }}" data-tgid="{{ user.tg_id }}" data-profile='{{ user.profile_data|default('{}')|forceescape }}' data-tags='{{ user.member_tag_list|tojson }}' data-expiration="{{ user.expiration_date.strftime('%Y-%m-%dT%H:%M') if user.expiration_date else '' }}" onclick="openEdit(this)" title="编辑">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button class="action-btn btn btn-sm btn-danger" onclick="delUser({{ user.id }}, {{ (user.tg_display_name or user.tg_id)|tojson|forceescape }})" title="删除">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr id="emptyRow">
+                    <td colspan="{{ 7 + (fields|length) }}" class="text-center py-4 py-md-5 text-muted list-empty-cell">
+                        <i class="fa-solid fa-inbox fa-2x fa-md-3x mb-2 mb-md-3 d-block opacity-50"></i>
+                        暂无认证用户，点击上方按钮添加
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Pagination Controls -->
+{% from 'pagination.html' import pagination %}
+{{ pagination(current_page, total_pages, per_page, total_users) }}
+
+<script>
+    // Avatar color assignment based on user ID
+    (function() {
+        const COLORS = ['#6366f1','#8b5cf6','#ec4899','#f59e0b','#10b981','#3b82f6','#ef4444','#14b8a6','#f97316','#84cc16'];
+        document.querySelectorAll('.user-avatar[data-uid]').forEach(function(el) {
+            const uid = parseInt(el.dataset.uid, 10) || 0;
+            el.style.backgroundColor = COLORS[Math.abs(uid) % COLORS.length];
+        });
+    })();
+
+    // Helper function to convert server datetime format (YYYY-MM-DD HH:MM:SS) to datetime-local format (YYYY-MM-DDTHH:MM)
+    function formatDatetimeForInput(serverDatetime) {
+        if (!serverDatetime) return '';
+        return serverDatetime.replace(' ', 'T').substring(0, 16);
+    }
+
+    // ── Bulk selection logic (same UX as 定时消息 batch bar) ──────────
+    function updateBulkToolbar() {
+        const checked = document.querySelectorAll('.row-select:checked');
+        const toolbar = document.getElementById('bulkToolbar');
+        const countEl = document.getElementById('bulkCount');
+        if (checked.length > 0) {
+            toolbar.classList.add('visible');
+            countEl.textContent = '已选 ' + checked.length + ' 个';
+        } else {
+            toolbar.classList.remove('visible');
+            countEl.textContent = '已选 0 个';
+        }
+        const all = document.querySelectorAll('.row-select');
+        const selectAll = document.getElementById('selectAll');
+        if (selectAll && all.length) {
+            selectAll.checked = checked.length === all.length;
+        }
+    }
+
+    function clearBulkSelection() {
+        document.querySelectorAll('.row-select').forEach(cb => { cb.checked = false; });
+        const selectAll = document.getElementById('selectAll');
+        if (selectAll) selectAll.checked = false;
+        updateBulkToolbar();
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const selectAll = document.getElementById('selectAll');
+        if (selectAll) {
+            selectAll.addEventListener('change', function() {
+                document.querySelectorAll('.row-select').forEach(cb => { cb.checked = this.checked; });
+                updateBulkToolbar();
+            });
+        }
+        document.querySelectorAll('.row-select').forEach(cb => {
+            cb.addEventListener('change', function() {
+                const all = document.querySelectorAll('.row-select');
+                const checked = document.querySelectorAll('.row-select:checked');
+                if (selectAll) selectAll.checked = all.length === checked.length;
+                updateBulkToolbar();
+            });
+        });
+        
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') searchUsers();
+        });
+    });
+
+    function bulkDelete() {
+        const checked = document.querySelectorAll('.row-select:checked');
+        if (checked.length === 0) return;
+        const ids = Array.from(checked).map(cb => parseInt(cb.value, 10));
+        showConfirm(
+            `确定要删除选中的 ${ids.length} 个用户吗？此操作不可撤销。`,
+            async function() {
+                let successCount = 0, failCount = 0;
+                for (const id of ids) {
+                    try {
+                        const res = await fetch('/core/api/delete_user', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: id })
+                        });
+                        const data = await res.json();
+                        if (data.status === 'ok') successCount++;
+                        else failCount++;
+                    } catch (e) { failCount++; }
+                }
+                if (failCount === 0) {
+                    showToast('成功删除 ' + successCount + ' 个用户', 'success');
+                } else {
+                    showToast('删除完成，成功 ' + successCount + ' 个，失败 ' + failCount + ' 个', 'warning');
+                }
+                setTimeout(() => location.reload(), 800);
+            },
+            { title: '批量删除用户', isDanger: true, confirmText: '确认删除' }
+        );
+    }
+
+    // ── Search ────────────────────────────────────────────────────────
+    function searchUsers() {
+        const query = document.getElementById("searchInput").value.trim();
+        const params = new URLSearchParams(window.location.search);
+        if (query) {
+            params.set('search', query);
+        } else {
+            params.delete('search');
+        }
+        params.set('page', 1);
+        window.location.search = params.toString();
+    }
+
+    function clearSearch() {
+        const params = new URLSearchParams(window.location.search);
+        params.delete('search');
+        params.set('page', 1);
+        window.location.search = params.toString();
+    }
+</script>
+
+<!-- Add User Modal -->
+<div class="modal fade" id="addUserModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">添加用户</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="addUserForm">
+                    <input type="hidden" name="user_id" id="editUserId" value="">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">TG ID <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" name="tg_id" required placeholder="输入 Telegram 用户 ID">
+                        <small class="text-muted">编辑时可修改；修改后将按新 ID 识别该认证用户</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">到期时间</label>
+                        <input type="datetime-local" class="form-control" name="expiration_date" placeholder="选择到期日期和时间">
+                        <small class="text-muted">留空表示永久有效</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">成员标签</label>
+                        <input type="text" class="form-control" name="member_tags" id="memberTagsInput" placeholder="例如：官方认证 或 少妇,欢迎下单" autocomplete="off">
+                        <small class="text-muted">第一个标签会显示在 Telegram <strong>昵称后面</strong>（最多 16 字、不能含 emoji，需机器人有管理标签权限）。多个可用逗号分隔；模板占位符 <code>{成员标签}</code></small>
+                    </div>
+                    {% for field in fields %}
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">{{ field.label }}</label>
+                        {% if field.type == 'select' %}
+                        <select class="form-control profile-input" name="{{ field.key }}">
+                            <option value="">请选择</option>
+                            {% for opt in field.options %}
+                            <option value="{{ opt }}">{{ opt }}</option>
+                            {% endfor %}
+                        </select>
+                        {% else %}
+                        <input type="text" class="form-control profile-input" name="{{ field.key }}" placeholder="输入{{ field.label }}">
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </form>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary px-4" onclick="submitAddUser()">
+                    <i class="fa-solid fa-check me-2"></i>确定
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Certified user event notification settings -->
+<div class="modal fade" id="certNoticeModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content cert-notice-modal">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-bell me-2"></i>认证事件通知</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="cert-notice-switches">
+                    <label><input class="form-check-input" type="checkbox" id="certNoticeEnabled"> <span>启用通知</span></label>
+                    <label><input class="form-check-input" type="checkbox" id="certNoticeAddEnabled"> <span>新增</span></label>
+                    <label><input class="form-check-input" type="checkbox" id="certNoticeRenewEnabled"> <span>续费</span></label>
+                </div>
+                <div class="cert-notice-step-label">编辑哪一条通知？</div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6"><select class="form-select" id="certNoticeAudience" onchange="renderCertNoticeEditor()"><option value="admin">发给管理员</option><option value="user">发给用户</option></select></div>
+                    <div class="col-6"><select class="form-select" id="certNoticeEvent" onchange="renderCertNoticeEditor()"><option value="add">新增认证</option><option value="renew">续费成功</option></select></div>
+                </div>
+                <div id="certNoticeEditor"></div>
+            </div>
+            <div class="modal-footer border-0 pt-0 d-flex gap-2">
+                <button type="button" class="btn btn-outline-primary flex-grow-1" onclick="testCertNotice()">测试管理员通知</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveCertNoticeSettings()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="certNoticeLinkModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">添加文本链接</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-3"><label class="form-label">链接文字</label><input type="text" class="form-control" id="certNoticeLinkText" placeholder="例如：查看详情"></div>
+                <div><label class="form-label">链接地址</label><input type="url" class="form-control" id="certNoticeLinkUrl" placeholder="https://example.com"></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button><button type="button" class="btn btn-primary" onclick="confirmCertNoticeLink()">确定</button></div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="certNoticeButtonModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title" id="certNoticeButtonModalTitle">新增按钮</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <input type="hidden" id="certButtonRowIndex"><input type="hidden" id="certButtonIndex">
+                <div class="mb-3"><label class="form-label fw-bold">按钮文字 <span class="text-danger">*</span></label><input type="text" class="form-control" id="certButtonText" placeholder="请输入按钮文字"></div>
+                <div class="mb-3"><label class="form-label fw-bold">按钮颜色</label><select class="form-select" id="certButtonStyle"><option value="">默认</option><option value="primary">蓝色</option><option value="danger">红色</option><option value="success">绿色</option></select></div>
+                <div class="mb-3"><label class="form-label fw-bold">按钮类型</label><select class="form-select" id="certButtonType"><option value="url">网页</option><option value="web_app">小程序</option><option value="callback">回调</option></select></div>
+                <div><label class="form-label fw-bold">链接 / 数据 <span class="text-danger">*</span></label><input type="text" class="form-control" id="certButtonTarget" placeholder="URL / 回调数据"><div class="form-text">小程序地址必须使用 HTTPS。</div></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button><button type="button" class="btn btn-primary" onclick="saveCertNoticeButton()">确定</button></div>
+        </div>
+    </div>
+</div>
+<style>
+    .cert-notice-modal .modal-body { background:#f8fafc; }
+    .cert-notice-switches { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
+    .cert-notice-switches label { display:flex; align-items:center; gap:6px; padding:8px 12px; background:#fff; border:1px solid var(--border-color); border-radius:10px; font-size:.9rem; }
+    .cert-notice-step-label { font-weight:700; color:var(--text-primary); margin-bottom:8px; }
+    .cert-notice-card { background:#fff; border:1px solid var(--border-color); border-radius:12px; padding:12px; }
+    .cert-notice-help { color:#64748b; font-size:.8rem; line-height:1.7; background:#eef4ff; border-radius:10px; padding:10px 12px; }
+    .cert-notice-help code { color:#2563eb; margin-right:4px; }
+    .cert-button-row { background:#f8fafc; border:1px solid var(--border-color); border-radius:10px; padding:10px; margin-bottom:8px; }
+    .cert-button-row-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-weight:700; color:var(--text-secondary); }
+    .cert-button-list { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+    .cert-button-badge { display:inline-flex; align-items:center; gap:8px; padding:7px 10px; border:1px solid #bfdbfe; border-radius:8px; background:#eff6ff; color:#1d4ed8; cursor:pointer; }
+    .cert-button-badge:hover { background:#dbeafe; }
+    .cert-media-type-btn.active { color:#fff; background:var(--bs-primary); border-color:var(--bs-primary); }
+    .cert-editor-toolbar { border:1px solid var(--border-color); border-bottom:0; border-radius:10px 10px 0 0; background:#f8fafc; padding:6px; }
+    .cert-editor-toolbar button { border:0; background:#fff; padding:5px 9px; border-radius:6px; color:#475569; }
+    .cert-editor-toolbar button:hover { background:#e2e8f0; }
+    .cert-rich-editor { min-height:150px; white-space:pre-wrap; overflow:auto; border-radius:0 0 10px 10px !important; }
+    .cert-variable-bar { display:flex; align-items:center; flex-wrap:wrap; gap:5px; padding:7px 8px; background:#f8fafc; border:1px solid var(--border-color); border-top:0; }
+    .cert-variable-bar .cert-variable-label { color:#64748b; font-size:.78rem; margin-right:2px; }
+    .cert-variable-btn { border:1px solid #bfdbfe; background:#eff6ff; color:#2563eb; border-radius:999px; padding:3px 8px; font-size:.75rem; cursor:pointer; }
+    .cert-variable-btn:hover { background:#dbeafe; }
+    .cert-add-row { border-style:dashed; width:100%; }
+    @media (max-width:576px) { .cert-notice-modal .modal-footer { flex-wrap:wrap; } .cert-notice-modal .modal-footer .flex-grow-1 { flex-basis:100%; } }
+</style>
+
+<script>
+    const CERT_NOTICE_GROUP_ID = {{ group.id|tojson }};
+    let CERT_NOTICE_CONFIG = {};
+    let CERT_NOTICE_VARIABLES = [];
+    let CERT_NOTICE_SELECTION = null;
+    let CERT_NOTICE_BUTTONS = [];
+    const certNoticeSet = (id, value) => { const el = document.getElementById(id); if (el) el.value = value || ''; };
+    function certNoticeKey() { return 'cert_notice_' + document.getElementById('certNoticeAudience').value + '_' + document.getElementById('certNoticeEvent').value; }
+    function captureCertNoticeEditor() {
+        const content = document.getElementById('certNoticeContent');
+        if (!content) return;
+        const key = certNoticeKey();
+        CERT_NOTICE_CONFIG[key + '_content'] = content.innerHTML;
+        CERT_NOTICE_CONFIG[key + '_media_type'] = document.getElementById('certNoticeMediaTypeValue').value;
+        CERT_NOTICE_CONFIG[key + '_media_url'] = document.getElementById('certNoticeMediaUrl').value.trim();
+        CERT_NOTICE_CONFIG[key + '_buttons'] = JSON.stringify(CERT_NOTICE_BUTTONS);
+    }
+    function renderCertNoticeEditor() {
+        captureCertNoticeEditor();
+        const key = certNoticeKey();
+        const type = CERT_NOTICE_CONFIG[key + '_media_type'] || 'text';
+        const buttons = (() => { try { return JSON.parse(CERT_NOTICE_CONFIG[key + '_buttons'] || '[]'); } catch (_) { return []; } })();
+        document.getElementById('certNoticeEditor').innerHTML = `<div class="cert-notice-card">
+            <div class="mb-3"><label class="form-label fw-bold">消息类型</label><div class="d-flex flex-wrap gap-2"><button type="button" class="cert-media-type-btn btn btn-outline-secondary ${type==='text'?'active':''}" data-type="text" onclick="selectCertNoticeMediaType('text')"><i class="fa-solid fa-font me-1"></i>文本</button><button type="button" class="cert-media-type-btn btn btn-outline-secondary ${type==='image'?'active':''}" data-type="image" onclick="selectCertNoticeMediaType('image')"><i class="fa-solid fa-image me-1"></i>图片</button><button type="button" class="cert-media-type-btn btn btn-outline-secondary ${type==='video'?'active':''}" data-type="video" onclick="selectCertNoticeMediaType('video')"><i class="fa-solid fa-video me-1"></i>视频</button></div><input type="hidden" id="certNoticeMediaTypeValue" value="${type}"></div>
+            <div class="mb-3" id="certNoticeMediaSection" style="display:${type==='text'?'none':'block'}"><label class="form-label fw-bold">媒体链接</label><input type="url" class="form-control" id="certNoticeMediaUrl" placeholder="请输入图片或视频 URL"></div>
+            <div class="mb-3"><label class="form-label fw-bold">消息内容</label><div class="cert-editor-toolbar d-flex flex-wrap gap-1" onmousedown="saveCertNoticeSelection(); event.preventDefault();"><button type="button" onclick="certNoticeCmd('bold')" title="加粗"><i class="fa-solid fa-bold"></i></button><button type="button" onclick="certNoticeCmd('italic')" title="斜体"><i class="fa-solid fa-italic"></i></button><button type="button" onclick="certNoticeCmd('underline')" title="下划线"><i class="fa-solid fa-underline"></i></button><button type="button" onclick="certNoticeCmd('strikeThrough')" title="删除线"><i class="fa-solid fa-strikethrough"></i></button><button type="button" onclick="certNoticeInsertLink()" title="添加链接"><i class="fa-solid fa-link"></i></button><button type="button" onclick="certNoticeCmd('unlink')" title="取消链接"><i class="fa-solid fa-link-slash"></i></button><button type="button" onclick="certNoticeWrapSelection('code')" title="点击复制"><i class="fa-solid fa-copy"></i></button><button type="button" onclick="certNoticeWrapSelection('pre')" title="代码块"><i class="fa-solid fa-file-code"></i></button><button type="button" onclick="certNoticeWrapSelection('tg-spoiler')" title="剧透"><i class="fa-solid fa-eye-slash"></i></button><button type="button" onclick="certNoticeWrapSelection('blockquote')" title="引用"><i class="fa-solid fa-quote-left"></i></button><button type="button" onclick="certNoticeCmd('removeFormat')" title="清除格式"><i class="fa-solid fa-eraser"></i></button></div><div id="certNoticeInlineVariables" class="cert-variable-bar"></div><div id="certNoticeContent" class="form-control cert-rich-editor" contenteditable="true"></div></div>
+            <div class="mb-2"><label class="form-label fw-bold mb-2">链接按钮</label><div id="certNoticeButtons"></div><button type="button" class="btn btn-outline-primary btn-sm cert-add-row" onclick="addCertNoticeRow()"><i class="fa-solid fa-plus me-1"></i>新增一行按钮</button><div class="form-text">支持网页、小程序和回调按钮；同一行可以添加多个按钮。</div></div></div>`;
+        document.getElementById('certNoticeContent').innerHTML = CERT_NOTICE_CONFIG[key + '_content'] || ''; certNoticeSet('certNoticeMediaUrl', CERT_NOTICE_CONFIG[key + '_media_url']);
+        CERT_NOTICE_BUTTONS = normalizeCertNoticeButtons(buttons);
+        renderCertNoticeButtons(); updateCertNoticeVariables();
+    }
+    function selectCertNoticeMediaType(type) { document.querySelectorAll('.cert-media-type-btn').forEach(btn=>btn.classList.toggle('active',btn.dataset.type===type)); document.getElementById('certNoticeMediaSection').style.display=type==='text'?'none':'block'; document.getElementById('certNoticeMediaTypeValue').value=type; }
+    function saveCertNoticeSelection() {
+        const editor = document.getElementById('certNoticeContent');
+        const selection = window.getSelection();
+        if (!editor || !selection || !selection.rangeCount) return;
+        const range = selection.getRangeAt(0);
+        if (editor.contains(range.commonAncestorContainer)) CERT_NOTICE_SELECTION = range.cloneRange();
+    }
+    function restoreCertNoticeSelection() {
+        const editor = document.getElementById('certNoticeContent');
+        if (!editor) return false;
+        editor.focus();
+        if (!CERT_NOTICE_SELECTION) return false;
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(CERT_NOTICE_SELECTION);
+        return true;
+    }
+    function certNoticeCmd(command) {
+        restoreCertNoticeSelection();
+        document.execCommand(command, false, null);
+        saveCertNoticeSelection();
+    }
+    function certNoticeWrapSelection(tagName) {
+        if (!restoreCertNoticeSelection()) return;
+        const selection = window.getSelection();
+        if (!selection.rangeCount || selection.isCollapsed) return;
+        const range = selection.getRangeAt(0);
+        const wrapper = document.createElement(tagName);
+        wrapper.appendChild(range.extractContents());
+        range.insertNode(wrapper);
+        selection.removeAllRanges();
+        const newRange = document.createRange();
+        newRange.selectNodeContents(wrapper);
+        selection.addRange(newRange);
+        saveCertNoticeSelection();
+    }
+    function certNoticeInsertLink() {
+        saveCertNoticeSelection();
+        let selectedText = '';
+        if (CERT_NOTICE_SELECTION) selectedText = CERT_NOTICE_SELECTION.toString();
+        document.getElementById('certNoticeLinkText').value = selectedText;
+        document.getElementById('certNoticeLinkUrl').value = '';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('certNoticeLinkModal')).show();
+    }
+    function confirmCertNoticeLink() {
+        const textInput = document.getElementById('certNoticeLinkText');
+        const urlInput = document.getElementById('certNoticeLinkUrl');
+        const text = textInput.value.trim();
+        const url = urlInput.value.trim();
+        if (!text || !url) { showToast('请填写链接文字和链接地址', 'warning'); return; }
+        const editor = document.getElementById('certNoticeContent');
+        if (!editor) return;
+        restoreCertNoticeSelection();
+        const selection = window.getSelection();
+        if (selection.rangeCount && !selection.getRangeAt(0).collapsed) {
+            document.execCommand('createLink', false, url);
+        } else {
+            const safeText = text.replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+            const safeUrl = url.replace(/"/g, '&quot;');
+            document.execCommand('insertHTML', false, `<a href="${safeUrl}">${safeText}</a>`);
+        }
+        saveCertNoticeSelection();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('certNoticeLinkModal')).hide();
+        editor.focus();
+    }
+    function insertCertNoticeVariable(variable) {
+        const editor = document.getElementById('certNoticeContent');
+        if (!editor) return;
+        restoreCertNoticeSelection();
+        document.execCommand('insertText', false, variable);
+        saveCertNoticeSelection();
+    }
+    function certNoticeEscape(value) { return String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
+    function normalizeCertNoticeButtons(buttons) {
+        return (Array.isArray(buttons) ? buttons : []).map((button, index) => ({
+            text: button.text || button.label || '',
+            type: ['url', 'web_app', 'callback'].includes(button.type) ? button.type : 'url',
+            ...(button.style ? {style: button.style} : {}),
+            ...(button.type === 'callback' ? {data: button.data || ''} : {url: button.url || ''}),
+            row: Number.isFinite(Number(button.row)) ? Number(button.row) : 0,
+            order: Number.isFinite(Number(button.order)) ? Number(button.order) : index
+        }));
+    }
+    function addCertNoticeRow() {
+        const maxRow = CERT_NOTICE_BUTTONS.length ? Math.max(...CERT_NOTICE_BUTTONS.map(button => button.row)) : -1;
+        openCertNoticeButtonModal(maxRow + 1, -1);
+    }
+    function addCertNoticeButton(rowIndex) { openCertNoticeButtonModal(rowIndex, -1); }
+    function openCertNoticeButtonModal(rowIndex, buttonIndex) {
+        const button = buttonIndex >= 0 ? CERT_NOTICE_BUTTONS.filter(item => item.row === rowIndex).sort((a,b) => a.order - b.order)[buttonIndex] : null;
+        document.getElementById('certNoticeButtonModalTitle').textContent = button ? '编辑按钮' : `第 ${rowIndex + 1} 行新增按钮`;
+        document.getElementById('certButtonRowIndex').value = rowIndex;
+        document.getElementById('certButtonIndex').value = buttonIndex;
+        document.getElementById('certButtonText').value = button ? button.text : '';
+        document.getElementById('certButtonStyle').value = button ? (button.style || '') : '';
+        document.getElementById('certButtonType').value = button ? (button.type || 'url') : 'url';
+        document.getElementById('certButtonTarget').value = button ? (button.url || button.data || '') : '';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('certNoticeButtonModal')).show();
+    }
+    function saveCertNoticeButton() {
+        const rowIndex = Number(document.getElementById('certButtonRowIndex').value) || 0;
+        const buttonIndex = Number(document.getElementById('certButtonIndex').value);
+        const text = document.getElementById('certButtonText').value.trim();
+        const type = document.getElementById('certButtonType').value;
+        const style = document.getElementById('certButtonStyle').value;
+        const target = document.getElementById('certButtonTarget').value.trim();
+        if (!text || !target) { showToast('请填写按钮文字和链接/数据', 'warning'); return; }
+        if (type === 'web_app' && !target.toLowerCase().startsWith('https://')) { showToast('小程序地址必须使用 HTTPS', 'warning'); return; }
+        const rowButtons = CERT_NOTICE_BUTTONS.filter(item => item.row === rowIndex).sort((a,b) => a.order - b.order);
+        const next = {text, type, row: rowIndex, order: buttonIndex >= 0 ? rowButtons[buttonIndex].order : rowButtons.length};
+        if (style) next.style = style;
+        if (type === 'callback') next.data = target; else next.url = target;
+        if (buttonIndex >= 0) {
+            const actual = CERT_NOTICE_BUTTONS.indexOf(rowButtons[buttonIndex]);
+            CERT_NOTICE_BUTTONS[actual] = next;
+        } else {
+            CERT_NOTICE_BUTTONS.push(next);
+        }
+        renderCertNoticeButtons();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('certNoticeButtonModal')).hide();
+    }
+    function deleteCertNoticeButton(rowIndex, buttonIndex) {
+        const rowButtons = CERT_NOTICE_BUTTONS.filter(item => item.row === rowIndex).sort((a,b) => a.order - b.order);
+        const actual = CERT_NOTICE_BUTTONS.indexOf(rowButtons[buttonIndex]);
+        if (actual >= 0) CERT_NOTICE_BUTTONS.splice(actual, 1);
+        CERT_NOTICE_BUTTONS.filter(item => item.row === rowIndex).sort((a,b) => a.order - b.order).forEach((item, index) => item.order = index);
+        renderCertNoticeButtons();
+    }
+    function renderCertNoticeButtons() {
+        const container = document.getElementById('certNoticeButtons');
+        if (!container) return;
+        if (!CERT_NOTICE_BUTTONS.length) { container.innerHTML = '<div class="text-muted small text-center py-3">暂无按钮，点击“新增一行按钮”开始添加</div>'; return; }
+        const grouped = {};
+        CERT_NOTICE_BUTTONS.forEach(button => (grouped[button.row] ||= []).push(button));
+        const rows = Object.keys(grouped).map(Number).sort((a,b) => a-b);
+        container.innerHTML = rows.map((row, displayIndex) => {
+            const items = grouped[row].sort((a,b) => a.order - b.order);
+            const badges = items.map((button, index) => `<span class="cert-button-badge" onclick="openCertNoticeButtonModal(${row},${index})">${certNoticeEscape(button.text || '(未命名)')}<button type="button" class="btn-close" onclick="event.stopPropagation();deleteCertNoticeButton(${row},${index})"></button></span>`).join('');
+            return `<div class="cert-button-row"><div class="cert-button-row-header"><span>第 ${displayIndex + 1} 行</span><button type="button" class="btn btn-sm btn-outline-danger" onclick="CERT_NOTICE_BUTTONS = CERT_NOTICE_BUTTONS.filter(button => button.row !== ${row}); renderCertNoticeButtons();"><i class="fa-solid fa-trash"></i></button></div><div class="cert-button-list">${badges}<button type="button" class="btn btn-sm btn-primary" onclick="addCertNoticeButton(${row})" title="本行新增按钮" aria-label="本行新增按钮"><i class="fa-solid fa-plus"></i></button></div></div>`;
+        }).join('');
+    }
+    function updateCertNoticeVariables() { const container=document.getElementById('certNoticeInlineVariables'); if(!container) return; container.innerHTML=''; const label=document.createElement('span'); label.className='cert-variable-label'; label.textContent='点击插入变量：'; container.appendChild(label); CERT_NOTICE_VARIABLES.forEach(variable=>{ const button=document.createElement('button'); button.type='button'; button.className='cert-variable-btn'; button.textContent=variable; button.title='点击插入 '+variable; button.onmousedown=event=>{ saveCertNoticeSelection(); event.preventDefault(); }; button.onclick=()=>insertCertNoticeVariable(variable); container.appendChild(button); }); }
+    async function openCertNoticeSettings() { const res=await fetch('/core/api/certified_user_notification_config?group_id='+CERT_NOTICE_GROUP_ID); const data=await res.json(); if(data.status!=='ok'){showToast(data.msg||'读取通知配置失败','danger');return;} CERT_NOTICE_CONFIG=data.config||{}; CERT_NOTICE_VARIABLES=data.variables||[]; document.getElementById('certNoticeEnabled').checked=!!CERT_NOTICE_CONFIG.cert_notice_enabled; document.getElementById('certNoticeAddEnabled').checked=!!CERT_NOTICE_CONFIG.cert_notice_add_enabled; document.getElementById('certNoticeRenewEnabled').checked=!!CERT_NOTICE_CONFIG.cert_notice_renew_enabled; renderCertNoticeEditor(); new bootstrap.Modal(document.getElementById('certNoticeModal')).show(); }
+    function certNoticeConfigFromForm() { captureCertNoticeEditor(); return {cert_notice_enabled:document.getElementById('certNoticeEnabled').checked,cert_notice_add_enabled:document.getElementById('certNoticeAddEnabled').checked,cert_notice_renew_enabled:document.getElementById('certNoticeRenewEnabled').checked,...CERT_NOTICE_CONFIG}; }
+    async function saveCertNoticeSettings() { Object.assign(CERT_NOTICE_CONFIG,certNoticeConfigFromForm()); const res=await fetch('/core/api/save_certified_user_notification_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:CERT_NOTICE_GROUP_ID,config:CERT_NOTICE_CONFIG})}); const data=await res.json(); const ok=data.status==='ok'; showToast(data.msg||(ok?'通知设置已保存':'保存失败'),ok?'success':'danger'); if(ok) bootstrap.Modal.getOrCreateInstance(document.getElementById('certNoticeModal')).hide(); }
+    async function testCertNotice() {
+        try {
+            const res = await fetch('/core/api/test_certified_user_notification', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    group_id: CERT_NOTICE_GROUP_ID,
+                    event_type: document.getElementById('certNoticeEvent').value === 'renew' ? 'renewed' : 'added'
+                })
+            });
+            const raw = await res.text();
+            let data = null;
+            try { data = raw ? JSON.parse(raw) : null; } catch (parseError) {}
+            if (!res.ok) {
+                showToast((data && data.msg) || `请求失败（HTTP ${res.status}）`, 'danger');
+                return;
+            }
+            if (!data) {
+                showToast('服务器返回了无法解析的响应，请查看后台日志', 'danger');
+                return;
+            }
+            showToast(data.msg || (data.status === 'ok' ? '测试通知已发送' : '测试失败'), data.status === 'ok' ? 'success' : 'danger');
+        } catch (error) {
+            console.error('测试认证通知失败:', error);
+            showToast(`测试通知请求失败：${error.message || '网络连接异常'}`, 'danger');
+        }
+    }
+
+    // Open Add User Modal
+    function openAddUser() {
+        // Reset form
+        document.getElementById('addUserForm').reset();
+        document.getElementById('editUserId').value = '';
+        document.getElementById('memberTagsInput').value = '';
+        
+        // Set title to "添加用户"
+        document.querySelector('#addUserModal .modal-title').textContent = '添加用户';
+        
+        // Make tg_id editable
+        const tgIdInput = document.querySelector('input[name="tg_id"]');
+        tgIdInput.readOnly = false;
+        
+        // Set default expiration date (30 days from now)
+        const defaultDate = new Date();
+        defaultDate.setDate(defaultDate.getDate() + 30);
+        const isoString = defaultDate.toISOString().slice(0, 16);
+        document.querySelector('input[name="expiration_date"]').value = isoString;
+        
+        const modal = new bootstrap.Modal(document.getElementById('addUserModal'));
+        modal.show();
+    }
+    
+    // Open Edit User Modal
+    function openEdit(btn) {
+        // Parse profile data from button's data attribute
+        let profile = {};
+        try {
+            profile = JSON.parse(btn.dataset.profile);
+        } catch (e) {
+            console.error('Failed to parse profile data:', e);
+        }
+        let tags = [];
+        try {
+            tags = JSON.parse(btn.dataset.tags || '[]');
+            if (!Array.isArray(tags)) tags = [];
+        } catch (e) {
+            tags = [];
+        }
+        
+        // Reset form first
+        document.getElementById('addUserForm').reset();
+        
+        // Set title to "编辑用户"
+        document.querySelector('#addUserModal .modal-title').textContent = '编辑用户';
+        
+        // Keep existing record id so backend can update tg_id in place
+        document.getElementById('editUserId').value = btn.dataset.id || '';
+        
+        // Set tg_id and keep it editable
+        const tgIdInput = document.querySelector('input[name="tg_id"]');
+        tgIdInput.value = btn.dataset.tgid;
+        tgIdInput.readOnly = false;
+        
+        // Set expiration_date from button's data attribute
+        const expirationInput = document.querySelector('input[name="expiration_date"]');
+        expirationInput.value = btn.dataset.expiration || '';
+
+        document.getElementById('memberTagsInput').value = tags.join(', ');
+        
+        // Populate profile fields
+        document.querySelectorAll('.profile-input').forEach(input => {
+            const fieldName = input.name;
+            if (fieldName in profile) {
+                input.value = profile[fieldName];
+            }
+        });
+        
+        // Show modal
+        const modal = new bootstrap.Modal(document.getElementById('addUserModal'));
+        modal.show();
+    }
+    
+    // Delete User
+    async function delUser(id, userName) {
+        showConfirm(
+            '确定要删除用户「' + (userName || id) + '」吗？此操作不可撤销。',
+            async function() {
+                try {
+                    const res = await fetch("/core/api/delete_user", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ id: id }),
+                    });
+                    
+                    if (!res.ok) throw new Error('Network response was not ok');
+                    
+                    const data = await res.json();
+                    if (data.status === 'ok') {
+                        showToast('用户已删除', 'success');
+                        setTimeout(() => location.reload(), 800);
+                    } else {
+                        showToast(data.msg || '删除失败', 'danger');
+                    }
+                } catch (error) {
+                    showToast('网络错误或请求失败，请稍后重试', 'danger');
+                    console.error('Error:', error);
+                }
+            },
+            { title: '删除用户', isDanger: true, confirmText: '确认删除' }
+        );
+    }
+
+    // Submit Add User Form
+    async function submitAddUser() {
+        const form = document.getElementById('addUserForm');
+        const formData = new FormData(form);
+        const tgId = String(formData.get('tg_id') || '').trim();
+        if (!/^-?\d+$/.test(tgId)) {
+            showToast('TG ID 必须是数字', 'danger');
+            return;
+        }
+        const data = {
+            group_id: {{ group.id|tojson }},
+            tg_id: tgId,
+            expiration_date: formData.get('expiration_date') || null,
+            member_tags: (formData.get('member_tags') || '').toString(),
+            profile: {}
+        };
+        const existingId = formData.get('user_id');
+        if (existingId) {
+            data.id = parseInt(existingId, 10);
+        }
+        
+        // Collect profile data from profile-input fields
+        document.querySelectorAll('.profile-input').forEach(input => {
+            data.profile[input.name] = input.value;
+        });
+
+        try {
+            const res = await fetch("/core/api/save_user", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data), 
+            });
+            
+            if (!res.ok) throw new Error('Network response was not ok');
+            
+            const resData = await res.json();
+            if (resData.status === 'ok') {
+                showToast('用户已保存', 'success');
+                setTimeout(() => location.reload(), 800);
+            } else {
+                showToast(resData.msg || '保存失败', 'danger');
+            }
+        } catch (error) {
+            showToast('网络错误或请求失败，请稍后重试', 'danger');
+            console.error('Error:', error);
+        }
+    }
+
+    // Push User
+    function pushUser(id) {
+        showConfirm(
+            '确定要推送该用户信息吗？',
+            function() {
+                fetch("/core/api/push_user", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ id: id }),
+                })
+                .then(res => {
+                    if (!res.ok) throw new Error('Network response was not ok');
+                    return res.json();
+                })
+                .then(data => {
+                    if (data.status === 'ok') showToast('推送成功', 'success');
+                    else showToast(data.msg || '推送失败', 'danger');
+                })
+                .catch(error => {
+                    showToast('网络错误或请求失败，请稍后重试', 'danger');
+                    console.error('Error:', error);
+                });
+            },
+            { title: '推送用户', isDanger: false, confirmText: '确认推送' }
+        );
+    }
+
+    // Open Bulk Import Modal
+    function openBulkImport() {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.xlsx';
+        input.onchange = async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            try {
+                const reader = new FileReader();
+                reader.onload = async (event) => {
+                    const arrayBuffer = event.target.result;
+                    const bytes = new Uint8Array(arrayBuffer);
+                    let binary = '';
+                    for (let i = 0; i < bytes.byteLength; i++) {
+                        binary += String.fromCharCode(bytes[i]);
+                    }
+                    const xlsx_base64 = btoa(binary);
+                    
+                    // Show import days modal instead of prompt
+                    const addDays = window.prompt('请输入有效天数 (0-3650):', '30');
+                    if (addDays === null) return;
+                    
+                    const add_days = parseInt(addDays);
+                    if (isNaN(add_days) || add_days < 0 || add_days > 3650) {
+                        showToast('有效天数必须在 0-3650 之间', 'warning');
+                        return;
+                    }
+                    
+                    showConfirm(
+                        '确认导入用户？有效期设置为 ' + add_days + ' 天',
+                        async function() { await submitXLSXImport(xlsx_base64, add_days); },
+                        { title: '批量导入', isDanger: false, confirmText: '确认导入' }
+                    );
+                };
+                reader.readAsArrayBuffer(file);
+            } catch (e) {
+                console.error('Import error:', e);
+                showToast('导入失败：文件格式错误', 'danger');
+            }
+        };
+        input.click();
+    }
+
+    // Submit XLSX Import
+    async function submitXLSXImport(xlsx_base64, add_days) {
+        try {
+            const res = await fetch("/core/api/bulk_import_users", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    group_id: {{ group.id|tojson }},
+                    xlsx_content: xlsx_base64,
+                    add_days: add_days
+                }),
+            });
+            
+            if (!res.ok) throw new Error('Network response was not ok');
+            
+            const data = await res.json();
+            if (data.status === 'ok') {
+                showToast('成功导入 ' + data.success_count + ' 个用户' + (data.skipped_count > 0 ? '，跳过 ' + data.skipped_count + ' 个已存在的用户' : ''), 'success');
+                setTimeout(() => location.reload(), 1200);
+            } else {
+                showToast(data.msg || '导入失败', 'danger');
+            }
+        } catch (error) {
+            showToast('网络错误或请求失败，请稍后重试', 'danger');
+            console.error('Error:', error);
+        }
+    }
+
+    // Export Users to XLSX
+    function exportUsers() {
+        fetch("/core/api/export_users", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ group_id: {{ group.id|tojson }} }),
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'ok') {
+                const binaryString = atob(data.xlsx_content);
+                const bytes = new Uint8Array(binaryString.length);
+                for (let i = 0; i < binaryString.length; i++) {
+                    bytes[i] = binaryString.charCodeAt(i);
+                }
+                const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+                const link = document.createElement('a');
+                const url = URL.createObjectURL(blob);
+                link.setAttribute('href', url);
+                link.setAttribute('download', data.filename);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+                showToast('导出成功', 'success');
+            } else {
+                showToast(data.msg || '导出失败', 'danger');
+            }
+        })
+        .catch(error => {
+            showToast('网络错误或请求失败，请稍后重试', 'danger');
+            console.error('Error:', error);
+        });
+    }
+
+</script>
+
+{% endblock %}

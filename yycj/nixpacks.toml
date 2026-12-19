@@ -1,5 +1,0 @@
-[variables]
-NIXPACKS_PYTHON_VERSION = "3.12"
-
-[start]
-cmd = "python -m bot.main"

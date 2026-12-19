@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+    .ba-hero { background: linear-gradient(120deg, #102c3a, #14564f); color: #f3fbf8; border-radius: 16px; padding: 1.35rem; }
+    .ba-hero p { color: rgba(243,251,248,.78); max-width: 760px; margin: .4rem 0 0; }
+    .ba-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: .75rem; }
+    .ba-stat { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 1rem; }
+    .ba-stat strong { display: block; font-size: 1.55rem; color: var(--text-primary); }
+    .ba-stat span { color: var(--text-muted); font-size: .78rem; }
+    .ba-table td { vertical-align: middle; }
+    .ba-status { display: inline-flex; align-items: center; border-radius: 999px; padding: .24rem .58rem; font-size: .74rem; font-weight: 700; white-space: nowrap; }
+    .ba-open { background: rgba(34,197,94,.13); color: #16a34a; }
+    .ba-closed { background: rgba(148,163,184,.16); color: var(--text-muted); }
+    .ba-checked { background: rgba(59,130,246,.13); color: #2563eb; }
+    .ba-not-checked { background: rgba(148,163,184,.16); color: var(--text-muted); }
+    .ba-note { border-left: 3px solid #16a34a; background: rgba(34,197,94,.08); padding: .7rem .85rem; border-radius: 6px; color: var(--text-secondary); }
+    @media (max-width: 575px) { .ba-hero { padding: 1rem; } .ba-table { min-width: 690px; } }
+</style>
+<div id="businessAdmin" data-group-id="{{ group.id }}">
+    <section class="ba-hero mb-3">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div>
+                <div class="small text-uppercase fw-semibold" style="letter-spacing:.1em;color:#a7ded0">YYCJ 后台 · Shanxiu 适配</div>
+                <h2 class="h4 mb-0 mt-1">业务运营台</h2>
+                <p>此处的“上架资料”映射为添加认证用户。认证用户首次有效打卡后，当天自动标记为营业；签到流水与营业状态分别保存。</p>
+            </div>
+            <a class="btn btn-light btn-sm" href="/core/group/{{ group.id }}/users"><i class="fa-solid fa-users me-1"></i>完整认证用户管理</a>
+        </div>
+    </section>
+
+    <div class="ba-stats mb-3">
+        <div class="ba-stat"><strong id="baCertified">—</strong><span>认证用户</span></div>
+        <div class="ba-stat"><strong id="baCheckins">—</strong><span id="baCheckinLabel">所选日期签到</span></div>
+        <div class="ba-stat"><strong id="baOpen">—</strong><span id="baOpenLabel">所选日期营业</span></div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-xl-4">
+            <section class="card h-100">
+                <div class="card-header"><i class="fa-solid fa-circle-plus me-2 text-success"></i>上架认证用户</div>
+                <div class="card-body">
+                    <div class="ba-note small mb-3">填写 Telegram 用户 ID 并提交，即完成上架（新增 Shanxiu 认证用户）。若该 ID 已认证，系统只提示已存在，不会覆盖原资料。</div>
+                    <form id="baPublishForm">
+                        <div class="mb-3">
+                            <label for="baTgId" class="form-label fw-semibold">Telegram 用户 ID <span class="text-danger">*</span></label>
+                            <input id="baTgId" class="form-control" inputmode="numeric" pattern="[0-9]+" required maxlength="20" placeholder="例如 123456789">
+                        </div>
+                        {% for field in fields %}
+                        <div class="mb-3">
+                            <label class="form-label" for="baProfile{{ loop.index }}">{{ field.label }}</label>
+                            <input id="baProfile{{ loop.index }}" class="form-control" data-profile-key="{{ field.key }}" maxlength="500">
+                        </div>
+                        {% endfor %}
+                        <div class="mb-3">
+                            <label for="baTags" class="form-label">成员标签</label>
+                            <input id="baTags" class="form-control" maxlength="500" placeholder="多个标签用逗号分隔">
+                        </div>
+                        <div class="mb-3">
+                            <label for="baExpiration" class="form-label">认证有效期（可选）</label>
+                            <input id="baExpiration" type="datetime-local" class="form-control">
+                            <div class="form-text">留空表示永久有效。</div>
+                        </div>
+                        <button id="baPublishButton" class="btn btn-success w-100" type="submit"><i class="fa-solid fa-arrow-up me-1"></i>上架（添加认证用户）</button>
+                        <div id="baFormMessage" class="small mt-2" role="status"></div>
+                    </form>
+                </div>
+            </section>
+        </div>
+
+        <div class="col-12 col-xl-8">
+            <section class="card">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span><i class="fa-solid fa-list-check me-2 text-primary"></i>已上架认证用户</span>
+                    <div class="d-flex flex-wrap gap-2">
+                        <input id="baDate" type="date" class="form-control form-control-sm" aria-label="查看日期">
+                        <input id="baSearch" type="search" class="form-control form-control-sm" placeholder="搜索 TG ID / 资料 / 标签" aria-label="搜索认证用户">
+                        <button id="baSearchButton" class="btn btn-primary btn-sm" type="button">查询</button>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div id="baLoading" class="text-muted text-center py-4">正在加载…</div>
+                    <div class="table-responsive" id="baTableWrap" hidden>
+                        <table class="table table-hover ba-table mb-0">
+                            <thead><tr><th>TG ID</th><th>认证资料</th><th>签到</th><th>营业</th><th>有效期</th><th>管理</th></tr></thead>
+                            <tbody id="baRows"></tbody>
+                        </table>
+                    </div>
+                    <div id="baEmpty" class="text-muted text-center py-4" hidden>暂无匹配的认证用户。</div>
+                </div>
+                <div class="card-footer small text-muted" id="baListFooter">—</div>
+            </section>
+        </div>
+    </div>
+</div>
+<script>
+(() => {
+    const root = document.getElementById('businessAdmin');
+    const groupId = Number(root.dataset.groupId);
+    const fields = {{ fields|default([], true)|tojson }};
+    const $ = (id) => document.getElementById(id);
+    const esc = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    const dateLabel = (iso) => iso ? String(iso).replace('T', ' ').slice(0, 16) : '—';
+    const formMessage = (message, ok=false) => {
+        $('baFormMessage').textContent = message;
+        $('baFormMessage').className = 'small mt-2 ' + (ok ? 'text-success' : 'text-danger');
+    };
+    async function refresh() {
+        $('baLoading').hidden = false;
+        $('baTableWrap').hidden = true;
+        $('baEmpty').hidden = true;
+        const params = new URLSearchParams({group_id: String(groupId), limit: '100'});
+        if ($('baDate').value) params.set('date', $('baDate').value);
+        if ($('baSearch').value.trim()) params.set('q', $('baSearch').value.trim());
+        try {
+            const response = await fetch('/core/api/business_admin/overview?' + params.toString(), {credentials: 'same-origin'});
+            const data = await response.json();
+            if (!response.ok || data.status !== 'ok') throw new Error(data.msg || '加载失败');
+            if (!$('baDate').value) $('baDate').value = data.date;
+            $('baCertified').textContent = data.summary.certified_users;
+            $('baCheckins').textContent = data.summary.today_checkins;
+            $('baOpen').textContent = data.summary.business_open;
+            $('baCheckinLabel').textContent = data.date + ' 签到';
+            $('baOpenLabel').textContent = data.date + ' 营业';
+            $('baRows').innerHTML = data.users.map(user => {
+                const profileText = fields.map(field => user.profile?.[field.key]).filter(value => value !== undefined && value !== null && String(value).trim() !== '').map(esc).join(' · ');
+                const tags = (user.member_tags || []).map(esc).join('、');
+                const details = [profileText, tags ? '标签：' + tags : ''].filter(Boolean).join('<br>') || '<span class="text-muted">—</span>';
+                const checked = user.checked_in_at ? `<span class="ba-status ba-checked">已签到</span><div class="small text-muted mt-1">${esc(dateLabel(user.checked_in_at))}</div>` : '<span class="ba-status ba-not-checked">未签到</span>';
+                const open = user.is_open ? `<span class="ba-status ba-open">营业中</span><div class="small text-muted mt-1">${esc(dateLabel(user.opened_at))}</div>` : '<span class="ba-status ba-closed">未营业</span>';
+                const expiry = user.expiration_date ? esc(dateLabel(user.expiration_date)) : '永久';
+                const editUrl = '/core/group/' + groupId + '/users?search=' + encodeURIComponent(String(user.tg_id));
+                return `<tr><td class="fw-semibold">${esc(user.tg_id)}</td><td>${details}</td><td>${checked}</td><td>${open}</td><td>${expiry}</td><td><a class="btn btn-outline-primary btn-sm" href="${editUrl}">编辑</a></td></tr>`;
+            }).join('');
+            $('baLoading').hidden = true;
+            if (data.users.length) $('baTableWrap').hidden = false;
+            else $('baEmpty').hidden = false;
+            $('baListFooter').textContent = `共 ${data.summary.certified_users} 名认证用户；当前显示 ${data.users.length} 条（最多 100 条）。签到与营业状态分别读取独立记录。`;
+        } catch (error) {
+            $('baLoading').textContent = error.message || '加载失败，请刷新重试。';
+            $('baListFooter').textContent = '数据加载失败';
+        }
+    }
+    $('baSearchButton').addEventListener('click', refresh);
+    $('baDate').addEventListener('change', refresh);
+    $('baSearch').addEventListener('keydown', event => { if (event.key === 'Enter') refresh(); });
+    $('baPublishForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const tgId = $('baTgId').value.trim();
+        if (!/^\d{1,20}$/.test(tgId)) return formMessage('TG ID 必须是数字。');
+        const profile = {};
+        document.querySelectorAll('[data-profile-key]').forEach(input => {
+            if (input.value.trim()) profile[input.dataset.profileKey] = input.value.trim();
+        });
+        const payload = {
+            group_id: groupId,
+            tg_id: tgId,
+            profile,
+            member_tags: $('baTags').value.trim(),
+            expiration_date: $('baExpiration').value || null,
+            create_only: true,
+        };
+        $('baPublishButton').disabled = true;
+        formMessage('正在添加认证用户…', true);
+        try {
+            const response = await fetch('/core/api/save_user', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(payload),
+            });
+            const data = await response.json();
+            if (data.status === 'exists') {
+                formMessage('该 TG ID 已认证；未修改现有资料。', false);
+                return;
+            }
+            if (!response.ok || data.status !== 'ok') throw new Error(data.msg || '添加失败');
+            $('baPublishForm').reset();
+            formMessage('上架成功：已添加为认证用户。', true);
+            await refresh();
+        } catch (error) {
+            formMessage(error.message || '添加失败，请稍后重试。');
+        } finally {
+            $('baPublishButton').disabled = false;
+        }
+    });
+    refresh();
+})();
+</script>
+{% endblock %}

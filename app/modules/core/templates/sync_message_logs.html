@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+.table-container {
+        background: var(--bg-card);
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: var(--card-shadow);
+    }
+    
+    .table {
+        font-size: 0.85rem;
+        margin-bottom: 0;
+    }
+    
+    @media (min-width: 768px) {
+        .table {
+            font-size: 0.95rem;
+        }
+    }
+    
+    .table th, .table td {
+        padding: 0.5rem 0.75rem;
+        vertical-align: middle;
+    }
+    
+    @media (min-width: 768px) {
+        .table th, .table td {
+            padding: 0.75rem 1rem;
+        }
+    }
+    
+    /* Hide some columns on mobile */
+    @media (max-width: 767px) {
+        .hide-mobile {
+            display: none !important;
+        }
+    }
+    
+    .table thead th {
+        background: var(--bg-secondary);
+        color: var(--text-secondary);
+        font-weight: 600;
+    }
+    
+    .table tbody tr {
+        transition: background-color 0.3s ease;
+        border-bottom: 1px solid var(--border-color);
+    }
+    
+    .table tbody tr:hover {
+        background: var(--bg-hover);
+    }
+    
+    .badge {
+        padding: 0.35rem 0.7rem;
+        font-size: 0.75rem;
+        border-radius: 12px;
+        font-weight: 600;
+    }
+    
+    .badge-success {
+        background: #22c55e;
+    }
+    
+    .badge-danger {
+        background: #ef4444;
+    }
+    
+    .badge-warning {
+        background: #f59e0b;
+    }
+    
+    .content-preview {
+        max-width: 300px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    
+    @media (max-width: 767px) {
+        .content-preview {
+            max-width: 150px;
+        }
+    }
+    
+    .btn-settings {
+        background: var(--accent);
+        color: white;
+        border: none;
+        padding: 0.5rem 1.25rem;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 0.85rem;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-settings:hover {
+        box-shadow: var(--hover-shadow);
+        color: white;
+    }
+    
+    @media (max-width: 767px) {
+        .btn-settings {
+            padding: 0.4rem 1rem;
+            font-size: 0.8rem;
+        }
+    }
+    
+    .empty-state {
+        padding: 3rem 1.5rem;
+        text-align: center;
+        color: #6c757d;
+    }
+    
+    .empty-state i {
+        font-size: 3rem;
+        margin-bottom: 1rem;
+        opacity: 0.5;
+    }
+
+    /* User avatar */
+    .user-avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 0.8rem;
+        color: #fff;
+        flex-shrink: 0;
+    }
+</style>
+
+{% set sync_settings_path = '/core/group/' ~ group.id ~ ('/sync_channel_messages' if group.type == 'channel' else '/sync_group_messages') %}
+<div class="page-header">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-list me-2"></i>同步消息日志</h4>
+            <p class="mb-0 opacity-75" style="font-size: 0.85rem;">查看消息同步的历史记录和状态</p>
+        </div>
+        <a href="{{ sync_settings_path }}" class="btn btn-settings">
+            <i class="fa-solid fa-cog me-2"></i>同步设置
+        </a>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="fw-semibold"><i class="fa-solid fa-clock-rotate-left me-1"></i>日志保留时长</span>
+            <span class="badge bg-primary" id="retentionBadge">{{ retention_label }}</span>
+            <select class="form-select form-select-sm" id="retentionSelect" style="width:auto">
+                {% set ns = namespace(matched=false) %}
+                {% for h, label in retention_presets %}
+                <option value="{{ h }}" {% if h == retention_hours %}selected{% set ns.matched = true %}{% endif %}>{{ label }}</option>
+                {% endfor %}
+                <option value="custom" {% if not ns.matched %}selected{% endif %}>自定义（小时）</option>
+            </select>
+            <input type="number" min="1" max="8760" class="form-control form-control-sm" id="retentionCustom"
+                   style="width:110px;{% if ns.matched %}display:none;{% endif %}" value="{{ retention_hours if retention_hours else 24 }}" placeholder="小时">
+            <button class="btn btn-sm btn-settings" onclick="saveRetention()"><i class="fa-solid fa-floppy-disk me-1"></i>保存</button>
+            <small class="text-muted">按北京时间自然日保留（「1 天」= 只留今天）；{{ '本频道的同步日志' if group.type == 'channel' else '群同步与小号同步日志' }}一并清理；每小时自动执行。</small>
+        </div>
+    </div>
+</div>
+
+<div class="table-container">
+    <div class="list-section-header">
+        <i class="fa-solid fa-list text-primary"></i>同步消息日志
+    </div>
+    {% if logs and logs|length > 0 %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>时间</th>
+                    <th class="hide-mobile">发送者</th>
+                    <th class="hide-mobile">类型</th>
+                    <th>内容预览</th>
+                    <th>目标聊天</th>
+                    <th>状态</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td style="white-space: nowrap;">
+                        {{ log.synced_at.strftime('%m-%d %H:%M:%S') if log.synced_at else '-' }}
+                    </td>
+                    <td class="hide-mobile">
+                        {% set m = log_member_map.get(log.user_id) if log.user_id else none %}
+                        {% set display_name = ((m.first_name or '') ~ ' ' ~ (m.last_name or '')).strip() if m else '' %}
+                        {% set initial = (display_name[:1] or log.username[:1] if log.username else '#')|upper %}
+                        <div class="d-flex align-items-center gap-1">
+                            <div class="user-avatar" data-uid="{{ log.user_id or 0 }}">{{ initial }}</div>
+                            <div>
+                                {% if display_name %}
+                                <div style="font-size:0.85rem;font-weight:600;">{{ display_name }}</div>
+                                {% endif %}
+                                {% if log.username %}
+                                <small class="text-muted">@{{ log.username }}</small>
+                                {% elif log.user_id %}
+                                <small class="text-muted">ID: {{ log.user_id }}</small>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </td>
+                    <td class="hide-mobile">
+                        <span class="badge bg-secondary">{{ log.message_type }}</span>
+                    </td>
+                    <td>
+                        <div class="content-preview" title="{{ log.content_preview if log.content_preview else '-' }}">
+                            {{ log.content_preview if log.content_preview else '-' }}
+                        </div>
+                    </td>
+                    <td style="white-space: nowrap;">{{ log.target_group_id }}</td>
+                    <td>
+                        {% if log.status == 'success' %}
+                            <span class="badge badge-success">✓ 成功</span>
+                        {% elif log.status == 'failed' %}
+                            <span class="badge badge-danger" title="{{ log.error_message if log.error_message else '' }}">✗ 失败</span>
+                        {% elif log.status == 'filtered' %}
+                            <span class="badge badge-warning">⊘ 过滤</span>
+                        {% else %}
+                            <span class="badge bg-secondary">{{ log.status }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    {% from 'pagination.html' import pagination %}
+    {{ pagination(current_page, total_pages, per_page, total_items) }}
+    
+    {% else %}
+    <div class="empty-state">
+        <i class="fa-solid fa-inbox"></i>
+        <h5>暂无同步记录</h5>
+        <p>启用同步功能后，这里将显示同步的消息日志</p>
+        <a href="{{ sync_settings_path }}" class="btn btn-settings mt-3">
+            <i class="fa-solid fa-cog me-2"></i>配置同步设置
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+document.getElementById('retentionSelect').addEventListener('change', function() {
+    document.getElementById('retentionCustom').style.display = this.value === 'custom' ? '' : 'none';
+});
+async function saveRetention() {
+    const sel = document.getElementById('retentionSelect').value;
+    const hours = sel === 'custom' ? parseInt(document.getElementById('retentionCustom').value, 10) : parseInt(sel, 10);
+    if (sel === 'custom' && (!hours || hours < 1)) { alert('请输入大于 0 的小时数'); return; }
+    try {
+        const res = await fetch('/core/api/sync_log_retention', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({group_id: {{ group.id }}, hours: hours})
+        });
+        const r = await res.json();
+        if (r.status === 'ok') {
+            document.getElementById('retentionBadge').textContent = r.label;
+            if (typeof showToast === 'function') showToast('已保存：' + r.label, 'success'); else alert('已保存：' + r.label);
+        } else { alert(r.msg || '保存失败'); }
+    } catch (e) { alert('保存失败'); }
+}
+</script>
+<script>
+(function() {
+    const COLORS = ['#6366f1','#8b5cf6','#ec4899','#f59e0b','#10b981','#3b82f6','#ef4444','#14b8a6','#f97316','#84cc16'];
+    document.querySelectorAll('.user-avatar[data-uid]').forEach(function(el) {
+        const uid = parseInt(el.dataset.uid, 10) || 0;
+        el.style.backgroundColor = COLORS[Math.abs(uid) % COLORS.length];
+    });
+})();
+</script>
+{% endblock %}

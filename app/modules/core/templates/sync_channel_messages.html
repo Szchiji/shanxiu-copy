@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% from "components.html" import toast_notification, loading_spinner, feature_description %}
+{% block content %}
+{{ toast_notification() }}
+{{ loading_spinner() }}
+
+<style>
+.settings-card {
+        border-radius: 12px;
+        border: 1px solid var(--border-color);
+        box-shadow: var(--card-shadow);
+        margin-bottom: 1.5rem;
+    }
+    .form-switch .form-check-input { width: 3em; height: 1.5em; cursor: pointer; }
+    .form-label { font-weight: 600; font-size: 0.9rem; }
+    .target-row td { vertical-align: middle; }
+</style>
+
+<div class="page-header">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-satellite-dish me-2"></i>频道帖同步</h4>
+            <p class="mb-0 opacity-75" style="font-size: 0.85rem;">将本频道帖子同步到一个或多个目标群/频道</p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="/core/group/{{ group.id }}/sync_message_logs" class="btn btn-light fw-bold">
+                <i class="fa-solid fa-list me-2"></i>查看日志
+            </a>
+            <button class="btn btn-light fw-bold" onclick="saveSettings()">
+                <i class="fa-solid fa-save me-2"></i>保存选项
+            </button>
+        </div>
+    </div>
+</div>
+
+{% call feature_description('sync_channel') %}
+<ul>
+    <li>同步的是<strong>本频道发布的帖子</strong>，可同步到多个目标；与讨论群「转发规则」不同。</li>
+    <li>本机器人复制旧帖时，优先使用已观测的来源内容校验过滤；Bot API 无法读取的历史内容，在配置关键词/媒体限制时会安全跳过并记入同步日志，不会绕过限制。</li>
+    <li>目标填写 Telegram chat_id（<code>-100…</code>）；添加时自动 getChat 拉取名称。</li>
+    <li>机器人须是<strong>源频道管理员</strong>（否则收不到帖）且是各目标管理员。</li>
+</ul>
+{% endcall %}
+
+<div class="row">
+    <div class="col-12">
+        <div class="settings-card card">
+            <div class="card-header bg-white fw-bold py-3">
+                <i class="fa-solid fa-sliders me-2 text-primary"></i>同步选项（对所有目标生效）
+            </div>
+            <div class="card-body">
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="enabled"
+                           {{ 'checked' if settings and settings.enabled }}>
+                    <label class="fw-bold">启用频道帖同步</label>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="sync_media"
+                           {{ 'checked' if (settings.sync_media if settings else True) }}>
+                    <label class="form-check-label">同步媒体文件</label>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="sync_forwards"
+                           {{ 'checked' if (settings.sync_forwards if settings else True) }}>
+                    <label class="form-check-label">同步转发内容</label>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="sync_own_bot_posts"
+                           {{ 'checked' if (settings.sync_own_bot_posts is not sameas false if settings else True) }}>
+                    <label class="form-check-label">同步主机器人发的帖子 <span class="text-muted fw-normal">（定时消息、广播等由本机器人发到这个频道的帖子；同步/转发产生的帖子不会再同步）</span></label>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="include_sender_prefix"
+                           onchange="togglePrefixStyle()"
+                           {{ 'checked' if (settings.include_sender_prefix if settings else False) }}>
+                    <label class="form-check-label">显示频道名前缀 <span class="text-muted fw-normal">（默认关闭，原文同步）</span></label>
+                </div>
+                {% set _ps = (settings.sender_prefix_style if settings and settings.sender_prefix_style else 'newline') %}
+                <div class="mb-3 ps-4" id="sender_prefix_style_box"
+                     style="{{ '' if (settings and settings.include_sender_prefix) else 'display:none' }}">
+                    <label class="form-label small text-muted mb-1">前缀样式</label>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="sender_prefix_style" id="sps_newline" value="newline"
+                               {{ 'checked' if _ps != 'forward' }}>
+                        <label class="form-check-label" for="sps_newline">名字单独一行 <span class="text-muted">（第一行是频道名（公开频道可点击），下面是原内容）</span></label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="sender_prefix_style" id="sps_forward" value="forward"
+                               {{ 'checked' if _ps == 'forward' }}>
+                        <label class="form-check-label" for="sps_forward">转发样式（显示“转发自”） <span class="text-muted">（原生转发；开启转发隐私的用户只显示名字、无法点击）</span></label>
+                    </div>
+                </div>
+                <div class="mb-0">
+                    <label class="form-label">黑名单关键词（JSON数组）</label>
+                    <textarea class="form-control" id="filter_keywords" rows="3"
+                              placeholder='["广告", "垃圾"]'>{{ settings.filter_keywords if settings and settings.filter_keywords else '[]' }}</textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="settings-card card">
+            <div class="card-header bg-white fw-bold py-3 d-flex justify-content-between align-items-center">
+                <span><i class="fa-solid fa-bullseye me-2 text-primary"></i>同步目标</span>
+                <span class="badge bg-secondary">{{ targets|length }} 个</span>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive mb-3">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr><th>名称</th><th>Chat ID</th><th style="width:140px">操作</th></tr>
+                        </thead>
+                        <tbody>
+                        {% for t in targets %}
+                            <tr class="target-row" data-id="{{ t.id }}">
+                                <td class="target-title">{{ t.target_title or '（未获取名称）' }}</td>
+                                <td><code>{{ t.target_group_id }}</code></td>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary me-1" onclick="refreshTitle({{ t.id }})">
+                                        <i class="fa-solid fa-rotate"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteTarget({{ t.id }})">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="3" class="text-muted text-center py-3">暂无目标，请在下方添加</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-8">
+                        <label class="form-label">添加目标 Chat ID</label>
+                        <input type="text" class="form-control" id="new_target_id" placeholder="例如: -1001234567890">
+                    </div>
+                    <div class="col-md-4">
+                        <button type="button" class="btn btn-primary w-100" onclick="addTarget()">
+                            <i class="fa-solid fa-plus me-1"></i>添加目标
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const GROUP_ID = {{ group.id }};
+function togglePrefixStyle() {
+    const on = document.getElementById('include_sender_prefix').checked;
+    document.getElementById('sender_prefix_style_box').style.display = on ? '' : 'none';
+}
+function selectedPrefixStyle() {
+    const el = document.querySelector('input[name="sender_prefix_style"]:checked');
+    return el ? el.value : 'newline';
+}
+function optionsPayload() {
+    return {
+        group_id: GROUP_ID,
+        enabled: document.getElementById('enabled').checked,
+        sync_media: document.getElementById('sync_media').checked,
+        sync_forwards: document.getElementById('sync_forwards').checked,
+        sync_own_bot_posts: document.getElementById('sync_own_bot_posts').checked,
+        include_sender_prefix: document.getElementById('include_sender_prefix').checked,
+        sender_prefix_style: selectedPrefixStyle(),
+        filter_keywords: document.getElementById('filter_keywords').value
+    };
+}
+function saveSettings() {
+    fetch('/core/api/save_sync_group_messages', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(optionsPayload())
+    }).then(r => r.json()).then(result => {
+        if (result.status === 'ok') showToast(result.msg || '保存成功！', 'success');
+        else alert('❌ ' + (result.msg || '保存失败'));
+    }).catch(err => { console.error(err); showToast('网络错误', 'error'); });
+}
+function addTarget() {
+    const tid = document.getElementById('new_target_id').value.trim();
+    if (!tid) { alert('请填写目标 Chat ID'); return; }
+    fetch('/core/api/add_sync_target', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(Object.assign(optionsPayload(), { target_group_id: tid }))
+    }).then(r => r.json()).then(result => {
+        if (result.status === 'ok') {
+            showToast(result.title_ok === false ? ('已添加，名称获取失败：' + result.title_error) : ('已添加' + (result.target_title ? '：' + result.target_title : '')), result.title_ok === false ? 'warning' : 'success');
+            setTimeout(() => location.reload(), 600);
+        } else alert('❌ ' + (result.msg || '添加失败'));
+    }).catch(err => { console.error(err); showToast('网络错误', 'error'); });
+}
+function deleteTarget(id) {
+    if (!confirm('确定删除该同步目标？')) return;
+    fetch('/core/api/delete_sync_target', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ group_id: GROUP_ID, id: id })
+    }).then(r => r.json()).then(result => {
+        if (result.status === 'ok') { showToast('已删除', 'success'); setTimeout(() => location.reload(), 400); }
+        else alert('❌ ' + (result.msg || '删除失败'));
+    }).catch(err => { console.error(err); showToast('网络错误', 'error'); });
+}
+function refreshTitle(id) {
+    fetch('/core/api/refresh_sync_target_title', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ group_id: GROUP_ID, id: id })
+    }).then(r => r.json()).then(result => {
+        if (result.status === 'ok') {
+            const el = document.querySelector('tr[data-id="' + id + '"] .target-title');
+            if (el) el.textContent = result.target_title || '（未获取名称）';
+            showToast('名称已更新：' + (result.target_title || ''), 'success');
+        } else alert('❌ ' + (result.msg || '刷新失败'));
+    }).catch(err => { console.error(err); showToast('网络错误', 'error'); });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,717 @@
+{% extends "base.html" %}
+{% from "components.html" import toast_notification, loading_spinner, feature_description %}
+{% block content %}
+{{ toast_notification() }}
+{{ loading_spinner() }}
+
+<style>
+    /* config cards share table-container look */
+    .section-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 10px;
+        margin-bottom: 1.5rem;
+        overflow: hidden;
+        box-shadow: var(--card-shadow);
+    }
+    .section-card .card-header-custom {
+        background: var(--bg-card);
+        border-bottom: 1px solid var(--border-color);
+        padding: 0.85rem 1.25rem;
+        font-weight: 700;
+        font-size: 0.9rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+</style>
+
+<div class="page-header">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-store me-2"></i>积分商城</h4>
+            <p class="mb-0 opacity-75" style="font-size: 0.85rem;">管理积分兑换商品与竞拍活动</p>
+        </div>
+        <div class="d-flex align-items-center gap-3">
+            <div class="form-check form-switch m-0 text-white">
+                <input class="form-check-input" type="checkbox" role="switch" id="points_shop_enabled"
+                       {% if conf.get('points_shop_enabled', True) %}checked{% endif %}
+                       onchange="togglePointsShop(this.checked)">
+                <label class="form-check-label fw-semibold" for="points_shop_enabled" id="points_shop_enabled_label">
+                    {{ '已启用' if conf.get('points_shop_enabled', True) else '已关闭' }}
+                </label>
+            </div>
+            <div id="tab-actions"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabs -->
+<ul class="nav nav-tabs mb-3" id="shopTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link {% if active_tab != 'auction' %}active{% endif %}"
+                id="tab-exchange-btn" data-bs-toggle="tab" data-bs-target="#tab-exchange"
+                type="button" role="tab" onclick="setTabActions('exchange')">
+            <i class="fa-solid fa-gift me-1"></i>积分兑换
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link {% if active_tab == 'auction' %}active{% endif %}"
+                id="tab-auction-btn" data-bs-toggle="tab" data-bs-target="#tab-auction"
+                type="button" role="tab" onclick="setTabActions('auction')">
+            <i class="fa-solid fa-gavel me-1"></i>积分竞拍
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="shopTabContent">
+
+    <!-- ==================== 积分兑换 Tab ==================== -->
+    <div class="tab-pane fade {% if active_tab != 'auction' %}show active{% endif %}" id="tab-exchange" role="tabpanel">
+
+        {% call feature_description('points_exchange') %}
+        <ul>
+            <li>设置可供群成员用积分兑换的商品，如激活码、服务资格等虚拟物品。</li>
+            <li>每件商品可设置<strong>积分售价</strong>、<strong>库存数量</strong>（留空为不限）和兑换说明。</li>
+            <li>配置<strong>展示频道</strong>后，商品目录会自动推送到频道；新品上架/售罄下架时自动更新公告。</li>
+            <li>设置<strong>命令词</strong>后，群成员发送该词即可查看兑换商城（默认：兑换）。</li>
+        </ul>
+        {% endcall %}
+
+        <!-- Channel + Command config -->
+        <div class="section-card">
+            <div class="card-header-custom">
+                <i class="fa-solid fa-bullhorn text-warning"></i> 频道展示 &amp; 命令词配置
+            </div>
+            <div class="p-3">
+                <p class="text-muted small mb-2">
+                    配置展示频道 ID 后，商品目录将自动发布到该频道。新商品上架时会额外发送单独公告；
+                    商品售罄时自动下架并删除对应公告。
+                </p>
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold small">展示频道 ID</label>
+                        <input type="text" class="form-control form-control-sm" id="exchange_channel_id"
+                               placeholder="例如：-1001234567890 或 @mychannel"
+                               value="{{ conf.exchange_channel_id or '' }}">
+                        <div class="form-text" style="font-size:0.75rem;">请确保机器人已加入该频道并拥有发送消息权限。留空则不展示。</div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold small">群内命令词</label>
+                        <input type="text" class="form-control form-control-sm" id="exchange_command_word"
+                               placeholder="默认：兑换"
+                               value="{{ conf.exchange_command_word or '兑换' }}">
+                        <div class="form-text" style="font-size:0.75rem;">群成员发送此词查看兑换商城。</div>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button class="btn btn-warning btn-sm fw-bold w-100" onclick="saveChannel()">
+                            <i class="fa-solid fa-satellite-dish me-1"></i>保存
+                        </button>
+                    </div>
+                    {% if conf.exchange_catalog_msg_id %}
+                    <div class="col-md-2 d-flex align-items-end">
+                        <span class="badge bg-success p-2" style="font-size:0.75rem;">
+                            <i class="fa-solid fa-check-circle me-1"></i>已发布 #{{ conf.exchange_catalog_msg_id }}
+                        </span>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="mt-2 d-flex justify-content-end">
+                    <button class="btn btn-outline-primary btn-sm" onclick="republishExchangeCatalog()">
+                        <i class="fa-solid fa-rotate me-1"></i>重发商品目录
+                    </button>
+                    <span class="form-text ms-2 align-self-center">发送一条全新的目录，并以当前商品和库存为准。</span>
+                </div>
+                <div class="mt-3">
+                    <label class="form-label fw-semibold small">默认领取说明</label>
+                    <textarea class="form-control form-control-sm" id="exchange_default_redemption_info" rows="2"
+                              placeholder="商品未单独填写领取信息时显示，例如：请私信 @xxx 领取">{{ conf.exchange_default_redemption_info or '' }}</textarea>
+                    <div class="form-text" style="font-size:0.75rem;">仅当商品自己的「兑换成功后显示的信息」为空时使用，可填写领取联系方式。</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Product list -->
+        <div class="table-container">
+            <div class="list-section-header">
+                <i class="fa-solid fa-boxes-stacked text-primary"></i> 商品列表
+                <span class="badge bg-secondary ms-auto" style="font-weight:500;">{{ items|length }} 件</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-3 ps-md-4">商品</th>
+                            <th>积分</th>
+                            <th class="hide-mobile">库存</th>
+                            <th>状态</th>
+                            <th class="text-end pe-3 pe-md-4">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                        <tr>
+                            <td class="ps-3 ps-md-4 list-meta-stack">
+                                <div class="fw-semibold">{{ item.item_name }}</div>
+                                {% if item.item_description %}<small class="text-muted list-text-preview" title="{{ item.item_description|e }}">{{ item.item_description }}</small>{% endif %}
+                            </td>
+                            <td>{{ item.points_cost }}</td>
+                            <td class="hide-mobile">
+                                {% if item.stock is none %}不限
+                                {% elif item.stock > 0 %}{{ item.stock }}
+                                {% else %}<span class="text-danger">售罄</span>{% endif %}
+                            </td>
+                            <td>
+                                <span class="badge {{ 'bg-success' if item.is_active else 'bg-secondary' }}">
+                                    {{ '上架' if item.is_active else '已下架' }}
+                                </span>
+                            </td>
+                            <td class="pe-3 pe-md-4">
+                                <div class="d-flex gap-1 align-items-center justify-content-end">
+                                    <button class="action-btn btn btn-sm btn-primary" title="编辑"
+                                        data-id="{{ item.id }}"
+                                        data-name="{{ item.item_name|e }}"
+                                        data-description="{{ (item.item_description or '')|e }}"
+                                        data-points="{{ item.points_cost }}"
+                                        data-stock="{{ item.stock if item.stock is not none else '' }}"
+                                        data-redemption="{{ (item.redemption_info or '')|e }}"
+                                        data-active="{{ 'true' if item.is_active else 'false' }}"
+                                        onclick="editItemFromBtn(this)">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                    <button class="action-btn btn btn-sm btn-danger" title="删除" onclick="deleteItem({{ item.id }})">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="list-empty-cell">
+                                <i class="fa-solid fa-inbox fa-2x mb-2 d-block opacity-50"></i>
+                                暂无兑换商品，点击右上角「添加商品」创建
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Redemption records -->
+        <div class="table-container">
+            <div class="list-section-header">
+                <i class="fa-solid fa-receipt text-success"></i> 兑换记录
+                <span class="text-muted fw-normal ms-1" style="font-size:0.8rem;">最近 200 条{% if records_q %}（已筛选）{% endif %}</span>
+            </div>
+            <form class="px-3 px-md-4 py-2 border-bottom d-flex flex-wrap gap-2 align-items-center" method="get" action="{{ url_for('core.page_points_shop', gid=group.id) }}">
+                <input type="search" name="q" value="{{ records_q or '' }}" class="form-control form-control-sm" style="max-width:22rem;"
+                       placeholder="搜索用户 ID、昵称、用户名或商品名" aria-label="搜索兑换记录">
+                <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-magnifying-glass me-1"></i>搜索</button>
+                {% if records_q %}
+                <a class="btn btn-sm btn-link text-decoration-none" href="{{ url_for('core.page_points_shop', gid=group.id) }}">清除</a>
+                {% endif %}
+            </form>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-3 ps-md-4">兑换人</th>
+                            <th>商品</th>
+                            <th>消耗积分</th>
+                            <th class="text-end pe-3 pe-md-4">时间（北京时间）</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in records %}
+                        <tr>
+                            <td class="ps-3 ps-md-4 list-meta-stack">
+                                {% if r.display_name %}<div class="fw-semibold">{{ r.display_name }}</div>{% endif %}
+                                {% if r.username %}<div class="text-muted small">@{{ r.username }}</div>{% endif %}
+                                <div class="text-muted small">ID: {{ r.user_id }}</div>
+                            </td>
+                            <td>{{ r.item_name }}</td>
+                            <td><span class="text-danger fw-bold">-{{ r.points_spent }}</span></td>
+                            <td class="text-end pe-3 pe-md-4 text-muted">{{ r.created_at.strftime('%Y-%m-%d %H:%M:%S') if r.created_at else '' }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="4" class="list-empty-cell">暂无兑换记录</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div><!-- /exchange tab -->
+
+    <!-- ==================== 积分竞拍 Tab ==================== -->
+    <div class="tab-pane fade {% if active_tab == 'auction' %}show active{% endif %}" id="tab-auction" role="tabpanel">
+
+        {% call feature_description('points_auction') %}
+        <ul>
+            <li>创建限时竞拍活动，群成员用积分出价，结束时最高出价者获得物品。</li>
+            <li>可设置<strong>起拍价</strong>和<strong>截止时间</strong>。</li>
+            <li>成员在群内使用 <code>/bid &lt;ID&gt; &lt;金额&gt;</code> 参与竞价，每次出价会通知频道。</li>
+            <li>设置<strong>命令词</strong>后，群成员发送该词即可查看当前竞拍列表（默认：竞拍）。</li>
+            <li>拍卖结束后，积分从获胜者账户自动扣除，其余出价者积分原路返还。</li>
+        </ul>
+        {% endcall %}
+
+        <!-- Auction channel + command word config -->
+        <div class="section-card">
+            <div class="card-header-custom">
+                <i class="fa-solid fa-bullhorn text-primary"></i> 推送频道 &amp; 命令词配置
+            </div>
+            <div class="p-3">
+                <p class="text-muted small mb-2">
+                    配置推送频道后，每次有人出价及竞拍结束时，系统会自动将通知推送到该频道。
+                </p>
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold small">推送频道 ID</label>
+                        <input type="text" class="form-control form-control-sm" id="auction_channel_id"
+                               placeholder="例如：-1001234567890 或 @mychannel"
+                               value="{{ conf.auction_channel_id or '' }}">
+                        <div class="form-text" style="font-size:0.75rem;">请确保机器人已加入该频道并拥有发送消息权限。留空则不推送。</div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-semibold small">群内命令词</label>
+                        <input type="text" class="form-control form-control-sm" id="auction_command_word"
+                               placeholder="默认：竞拍"
+                               value="{{ conf.auction_command_word or '竞拍' }}">
+                        <div class="form-text" style="font-size:0.75rem;">群成员发送此词查看当前竞拍列表。</div>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button class="btn btn-primary btn-sm fw-bold w-100" onclick="saveAuctionChannel()">
+                            <i class="fa-solid fa-save me-1"></i>保存
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <div class="list-section-header">
+                <i class="fa-solid fa-list text-primary"></i> 竞拍列表
+                <span class="badge bg-secondary ms-auto" style="font-weight:500;">{{ auctions|length }} 个</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-3 ps-md-4">物品</th>
+                            <th>起拍/当前</th>
+                            <th class="hide-mobile">时间</th>
+                            <th>状态</th>
+                            <th class="text-end pe-3 pe-md-4">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for auction in auctions %}
+                        <tr>
+                            <td class="ps-3 ps-md-4 list-meta-stack">
+                                <div class="fw-semibold">{{ auction.item_name }}</div>
+                                <small class="text-muted list-text-preview" title="{{ (auction.item_description or '暂无描述')|e }}">{{ auction.item_description or '暂无描述' }}</small>
+                            </td>
+                            <td class="list-meta-stack">
+                                <div>{{ auction.starting_price }}</div>
+                                <small class="text-muted">当前 {{ auction.current_bid or '未出价' }}</small>
+                            </td>
+                            <td class="hide-mobile list-meta-stack">
+                                <small class="text-muted">{% if auction.auction_start %}起 {{ auction.auction_start.strftime('%m-%d %H:%M') }}{% else %}-{% endif %}</small>
+                                {% if auction.auction_end %}<small class="text-muted">止 {{ auction.auction_end.strftime('%m-%d %H:%M') }}</small>{% endif %}
+                            </td>
+                            <td>
+                                <span class="badge {{ 'bg-warning' if auction.status == 'pending' else ('bg-success' if auction.status == 'active' else 'bg-secondary') }}">
+                                    {{ '待开始' if auction.status == 'pending' else ('进行中' if auction.status == 'active' else '已结束') }}
+                                </span>
+                            </td>
+                            <td class="pe-3 pe-md-4">
+                                <div class="d-flex gap-1 align-items-center justify-content-end">
+                                    <button class="action-btn btn btn-sm btn-primary" title="编辑" onclick='editAuction({{ auction.id }}, {{ auctions_json[loop.index0]|tojson }})'>
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                    <button class="action-btn btn btn-sm btn-danger" title="删除" onclick="deleteAuction({{ auction.id }})">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="list-empty-cell">
+                                <i class="fa-solid fa-inbox fa-2x mb-2 d-block opacity-50"></i>
+                                暂无竞拍活动，点击右上角「创建竞拍」
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div><!-- /auction tab -->
+
+</div><!-- /tab-content -->
+
+<!-- ==================== 积分兑换 Add/Edit Modal ==================== -->
+<div class="modal fade" id="itemModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-gift me-2"></i><span id="itemModalTitle">添加商品</span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="item_id">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">商品名称 <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="item_name" placeholder="例如：高级会员资格">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">商品描述</label>
+                    <input type="text" class="form-control" id="item_description" placeholder="简短描述（可选）">
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-6">
+                        <label class="form-label fw-semibold">所需积分 <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="points_cost" value="100" min="1">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label fw-semibold">库存数量</label>
+                        <input type="number" class="form-control" id="stock" placeholder="留空 = 不限" min="0">
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">兑换成功后显示的信息</label>
+                    <textarea class="form-control" id="redemption_info" rows="3"
+                        placeholder="例如：请私信管理员 @admin 领取奖励（可选）"></textarea>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="is_active" checked>
+                    <label class="form-check-label fw-semibold">上架（允许兑换）</label>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="saveItem()">
+                    <i class="fa-solid fa-save me-1"></i>保存
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== 积分竞拍 Add/Edit Modal ==================== -->
+<div class="modal fade" id="auctionModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa-solid fa-gavel me-2"></i><span id="auctionModalTitle">创建竞拍</span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="auction_id">
+                <div class="mb-3">
+                    <label class="form-label">物品名称</label>
+                    <input type="text" class="form-control" id="auction_item_name" placeholder="例如：限量头像框">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">物品描述</label>
+                    <textarea class="form-control" id="auction_item_description" rows="2" placeholder="物品详细描述"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">起拍价（积分）</label>
+                    <input type="number" class="form-control" id="starting_price" value="100" min="1">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">竞拍开始时间</label>
+                    <input type="datetime-local" class="form-control" id="auction_start">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">竞拍结束时间</label>
+                    <input type="datetime-local" class="form-control" id="auction_end">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">状态</label>
+                    <select class="form-control" id="auction_status">
+                        <option value="pending">待开始</option>
+                        <option value="active">进行中</option>
+                        <option value="ended">已结束</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveAuction()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const GROUP_ID = {{ group.id | tojson }};
+let itemModal, auctionModal;
+
+document.addEventListener('DOMContentLoaded', function () {
+    itemModal    = new bootstrap.Modal(document.getElementById('itemModal'));
+    auctionModal = new bootstrap.Modal(document.getElementById('auctionModal'));
+
+    // Restore active tab from URL hash
+    const hash = window.location.hash;
+    if (hash === '#auction') {
+        bootstrap.Tab.getOrCreateInstance(document.getElementById('tab-auction-btn')).show();
+        setTabActions('auction');
+    } else {
+        setTabActions('exchange');
+    }
+
+    // Keep hash in sync
+    document.getElementById('tab-exchange-btn').addEventListener('shown.bs.tab', function () {
+        history.replaceState(null, '', window.location.pathname);
+    });
+    document.getElementById('tab-auction-btn').addEventListener('shown.bs.tab', function () {
+        history.replaceState(null, '', window.location.pathname + '#auction');
+    });
+});
+
+function togglePointsShop(enabled) {
+    const label = document.getElementById('points_shop_enabled_label');
+    const switchEl = document.getElementById('points_shop_enabled');
+    switchEl.disabled = true;
+    fetch('/core/api/save_points_shop_enabled', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({group_id: GROUP_ID, points_shop_enabled: enabled})
+    })
+    .then(r => r.json())
+    .then(res => {
+        switchEl.disabled = false;
+        if (res.status === 'ok') {
+            label.textContent = enabled ? '已启用' : '已关闭';
+            showToast(enabled ? '✅ 积分商城已启用' : '✅ 积分商城已关闭（群成员无法兑换/竞拍）', 'success');
+        } else {
+            switchEl.checked = !enabled;
+            alert('❌ ' + (res.msg || '保存失败'));
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        switchEl.disabled = false;
+        switchEl.checked = !enabled;
+        showToast('网络错误', 'error');
+    });
+}
+
+function setTabActions(tab) {
+    const el = document.getElementById('tab-actions');
+    if (tab === 'exchange') {
+        el.innerHTML = '<button class="btn btn-light fw-bold btn-sm" onclick="showAddItemModal()"><i class="fa-solid fa-plus me-1"></i>添加商品</button>';
+    } else {
+        el.innerHTML = '<button class="btn btn-light fw-bold btn-sm" onclick="showAddAuctionModal()"><i class="fa-solid fa-plus me-1"></i>创建竞拍</button>';
+    }
+}
+
+/* ---- Exchange helpers ---- */
+function showAddItemModal() {
+    document.getElementById('itemModalTitle').textContent = '添加商品';
+    document.getElementById('item_id').value = '';
+    document.getElementById('item_name').value = '';
+    document.getElementById('item_description').value = '';
+    document.getElementById('points_cost').value = '100';
+    document.getElementById('stock').value = '';
+    document.getElementById('redemption_info').value = '';
+    document.getElementById('is_active').checked = true;
+    itemModal.show();
+}
+
+function editItemFromBtn(btn) {
+    const d = btn.dataset;
+    document.getElementById('itemModalTitle').textContent = '编辑商品';
+    document.getElementById('item_id').value = d.id;
+    document.getElementById('item_name').value = d.name;
+    document.getElementById('item_description').value = d.description;
+    document.getElementById('points_cost').value = d.points;
+    document.getElementById('stock').value = d.stock !== '' ? d.stock : '';
+    document.getElementById('redemption_info').value = d.redemption;
+    document.getElementById('is_active').checked = d.active === 'true';
+    itemModal.show();
+}
+
+function saveItem() {
+    const stockVal = document.getElementById('stock').value.trim();
+    const data = {
+        group_id: GROUP_ID,
+        id: document.getElementById('item_id').value || null,
+        item_name: document.getElementById('item_name').value.trim(),
+        item_description: document.getElementById('item_description').value.trim(),
+        points_cost: parseInt(document.getElementById('points_cost').value) || 100,
+        stock: stockVal !== '' ? parseInt(stockVal) : null,
+        redemption_info: document.getElementById('redemption_info').value.trim(),
+        is_active: document.getElementById('is_active').checked
+    };
+    if (!data.item_name) { alert('请填写商品名称'); return; }
+    fetch('/core/api/save_exchange_item', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (res.status === 'ok') {
+            itemModal.hide();
+            const isNew = !data.id;
+            showToast(isNew ? '✅ 商品已添加！公告正在发送到频道…' : '✅ 保存成功！', 'success');
+            setTimeout(() => location.reload(), 1000);
+        } else { alert('❌ ' + (res.msg || '保存失败')); }
+    })
+    .catch(err => { console.error(err); showToast('网络错误', 'error'); });
+}
+
+function deleteItem(id) {
+    if (!confirm('确定要删除这个兑换商品吗？删除后兑换记录仍保留。')) return;
+    fetch('/core/api/delete_exchange_item', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({id})
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (res.status === 'ok') {
+            showToast('删除成功！频道商品列表将自动更新。', 'success');
+            setTimeout(() => location.reload(), 1000);
+        } else { alert('❌ ' + (res.msg || '删除失败')); }
+    })
+    .catch(err => { console.error(err); showToast('网络错误', 'error'); });
+}
+
+function saveChannel() {
+    const channelId = document.getElementById('exchange_channel_id').value.trim();
+    const commandWord = document.getElementById('exchange_command_word').value.trim();
+    const defaultInfo = (document.getElementById('exchange_default_redemption_info') || {}).value || '';
+    fetch('/core/api/save_exchange_channel', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            group_id: GROUP_ID,
+            exchange_channel_id: channelId,
+            exchange_command_word: commandWord,
+            exchange_default_redemption_info: defaultInfo.trim()
+        })
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (res.status === 'ok') {
+            showToast(channelId ? '✅ 已保存！商品目录正在推送到频道…' : '✅ 已保存。', 'success');
+            setTimeout(() => location.reload(), 1500);
+        } else { alert('❌ ' + (res.msg || '保存失败')); }
+    })
+    .catch(err => { console.error(err); showToast('网络错误', 'error'); });
+}
+
+function republishExchangeCatalog() {
+    const channelId = document.getElementById('exchange_channel_id').value.trim();
+    if (!channelId) {
+        showToast('请先填写展示频道 ID', 'warning');
+        return;
+    }
+    if (!confirm('确定要发送一条全新的商品目录吗？发送成功后会删除系统记录的旧目录消息。')) return;
+    fetch('/core/api/republish_exchange_catalog', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({group_id: GROUP_ID})
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (res.status === 'ok') {
+            showToast('✅ 新商品目录正在发送到频道…', 'success');
+            setTimeout(() => location.reload(), 1500);
+        } else { alert('❌ ' + (res.msg || '重发失败')); }
+    })
+    .catch(err => { console.error(err); showToast('网络错误', 'error'); });
+}
+
+function saveAuctionChannel() {
+    const channelId = document.getElementById('auction_channel_id').value.trim();
+    const commandWord = document.getElementById('auction_command_word').value.trim();
+    fetch('/core/api/save_auction_channel', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({group_id: GROUP_ID, auction_channel_id: channelId, auction_command_word: commandWord})
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (res.status === 'ok') {
+            showToast('✅ 竞拍配置已保存！', 'success');
+            setTimeout(() => location.reload(), 1000);
+        } else { alert('❌ ' + (res.msg || '保存失败')); }
+    })
+    .catch(err => { console.error(err); showToast('网络错误', 'error'); });
+}
+
+/* ---- Auction helpers ---- */
+function showAddAuctionModal() {
+    document.getElementById('auctionModalTitle').textContent = '创建竞拍';
+    document.getElementById('auction_id').value = '';
+    document.getElementById('auction_item_name').value = '';
+    document.getElementById('auction_item_description').value = '';
+    document.getElementById('starting_price').value = '100';
+    document.getElementById('auction_start').value = '';
+    document.getElementById('auction_end').value = '';
+    document.getElementById('auction_status').value = 'pending';
+    auctionModal.show();
+}
+
+function editAuction(id, auction) {
+    document.getElementById('auctionModalTitle').textContent = '编辑竞拍';
+    document.getElementById('auction_id').value = id;
+    document.getElementById('auction_item_name').value = auction.item_name || '';
+    document.getElementById('auction_item_description').value = auction.item_description || '';
+    document.getElementById('starting_price').value = auction.starting_price || 100;
+    document.getElementById('auction_start').value = (auction.auction_start && auction.auction_start.length >= 16) ? auction.auction_start.substring(0, 16) : '';  // trim to 'YYYY-MM-DDTHH:MM'
+    document.getElementById('auction_end').value = (auction.auction_end && auction.auction_end.length >= 16) ? auction.auction_end.substring(0, 16) : '';  // trim to 'YYYY-MM-DDTHH:MM'
+    document.getElementById('auction_status').value = auction.status || 'pending';
+    auctionModal.show();
+}
+
+function saveAuction() {
+    const data = {
+        group_id: GROUP_ID,
+        id: document.getElementById('auction_id').value || null,
+        item_name: document.getElementById('auction_item_name').value,
+        item_description: document.getElementById('auction_item_description').value,
+        starting_price: parseInt(document.getElementById('starting_price').value) || 100,
+        auction_start: document.getElementById('auction_start').value || null,
+        auction_end: document.getElementById('auction_end').value || null,
+        status: document.getElementById('auction_status').value
+    };
+    fetch('/core/api/save_points_auction', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (res.status === 'ok') {
+            auctionModal.hide();
+            showToast('保存成功！', 'success');
+            setTimeout(() => location.reload(), 800);
+        } else { showToast('保存失败: ' + (res.msg || '未知错误'), 'danger'); }
+    })
+    .catch(err => { console.error(err); showToast('网络错误，请重试', 'danger'); });
+}
+
+function deleteAuction(id) {
+    showConfirm('确定要删除这个竞拍吗？', function () {
+        fetch('/core/api/delete_points_auction', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id})
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (res.status === 'ok') {
+                showToast('删除成功！', 'success');
+                setTimeout(() => location.reload(), 800);
+            } else { showToast('删除失败: ' + (res.msg || '未知错误'), 'danger'); }
+        })
+        .catch(err => { console.error(err); showToast('网络错误，请重试', 'danger'); });
+    }, { title: '删除竞拍', isDanger: true, confirmText: '删除' });
+}
+</script>
+{% endblock %}

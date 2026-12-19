@@ -1,0 +1,879 @@
+{% extends "base.html" %}
+{% from "components.html" import feature_description %}
+{% block content %}
+{% include 'partials/rich_text_formats.html' %}
+<style>
+    .table-container {
+        background: var(--bg-card);
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: var(--card-shadow);
+    }
+    
+    .table {
+        font-size: 0.95rem;
+    }
+    
+    .table th, .table td {
+        padding: 0.75rem 1rem;
+        vertical-align: middle;
+    }
+    
+    .action-btn {
+        transition: all 0.3s ease;
+        border-radius: 6px;
+        padding: 0.4rem 0.8rem;
+        font-size: 0.9rem;
+    }
+    
+    .modal-content {
+        border-radius: 10px;
+    }
+    
+    .modal-body {
+        padding: 1.5rem !important;
+    }
+    
+    .link-row-container {
+        background: var(--bg-secondary);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+        border: 1px solid var(--border-color);
+    }
+    
+    .link-row-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+    }
+    
+    .link-row-title {
+        font-weight: 600;
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+    }
+    
+    .link-buttons-display {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+    
+    .link-button-badge {
+        display: inline-flex;
+        align-items: center;
+        background: var(--bg-card-hover);
+        color: white;
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-size: 0.875rem;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    
+    .link-button-badge:hover {
+        background: var(--bg-card-hover);
+        filter: brightness(0.9);
+    }
+    
+    .link-button-badge .btn-close {
+        margin-left: 8px;
+        font-size: 0.7rem;
+        opacity: 0.7;
+    }
+    
+    .link-button-badge .btn-close:hover {
+        opacity: 1;
+    }
+    
+    .add-button-to-row {
+        font-size: 0.875rem;
+        padding: 6px 12px;
+    }
+    
+    .add-row-button {
+        border: 2px dashed var(--border-color);
+        background: transparent;
+        color: var(--text-muted);
+        padding: 12px;
+        border-radius: 8px;
+        width: 100%;
+        transition: all 0.3s;
+    }
+    
+    .add-row-button:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+        background: var(--bg-secondary);
+    }
+    
+    .drag-handle {
+        cursor: move;
+        color: var(--text-muted);
+        font-size: 1.2rem;
+    }
+    
+    .media-type-btn {
+        padding: 1rem 1.5rem;
+        border-radius: 10px;
+        transition: all 0.3s ease;
+        font-size: 1rem;
+    }
+    
+    .media-type-btn.active {
+        background: var(--accent);
+        color: white;
+    }
+    
+    .media-type-btn:not(.active):hover {
+        background: var(--bg-card-hover);
+    }
+    
+    #editor {
+        white-space: pre-wrap;
+        overflow-wrap: break-word;
+        min-height: 150px;
+        max-height: 300px;
+        overflow-y: auto;
+        line-height: 1.8;
+        font-size: 14px;
+        font-family: 'Courier New', Consolas, monospace;
+    }
+    
+    #editor a {
+        color: #007bff;
+        text-decoration: underline;
+    }
+    
+    .editor-toolbar {
+        background: var(--bg-secondary);
+        border-bottom: 2px solid #e0e0e0;
+        padding: 0.8rem;
+        border-radius: 10px 10px 0 0;
+    }
+    
+    .btn-toolbar-action {
+        border: none;
+        background: var(--bg-card);
+        padding: 0.5rem 0.8rem;
+        border-radius: 8px;
+        transition: all 0.3s ease;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+        font-size: 1rem;
+    }
+    
+    .btn-toolbar-action:hover {
+        background: var(--accent);
+        color: white;
+    }
+    
+    .badge-status {
+        padding: 0.5rem 1rem;
+        font-weight: 600;
+        border-radius: 20px;
+        font-size: 0.85rem;
+    }
+</style>
+
+<div class="page-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-rocket me-2"></i>/start 消息管理</h4>
+            <p class="mb-0 opacity-75" style="font-size: 0.85rem;">设置用户点击 /start 时机器人发送的欢迎消息</p>
+        </div>
+        <button class="btn btn-light fw-bold px-3 py-2" onclick="openAddModal()">
+            <i class="fa-solid fa-plus me-2"></i>添加消息
+        </button>
+    </div>
+</div>
+
+<!-- 私聊专属说明 -->
+<div class="alert alert-info d-flex align-items-center mb-3" role="alert">
+    <i class="fa-solid fa-mobile-screen-button me-2 fs-5"></i>
+    <div>💡 以下消息仅在用户<strong>私聊机器人</strong>发送 <code>/start</code> 时触发，与群组内的消息无关。</div>
+</div>
+
+{% call feature_description('start_messages') %}
+<ul>
+    <li>配置用户私聊机器人发送 <code>/start</code> 时收到的欢迎消息（与群组无关）。</li>
+    <li>可添加多条消息，按顺序依次发送，支持文字、图片、视频等格式。</li>
+    <li>每条消息可配置<strong>底部链接按钮</strong>，引导用户访问网站或频道。</li>
+    <li>可选择消息是否包含<strong>加群引导按钮</strong>，便于私聊引流到群组。</li>
+</ul>
+{% endcall %}
+
+<!-- 私聊全局设置卡片 -->
+<div class="card mb-4 shadow-sm border-0">
+    <div class="card-header fw-bold py-3 border-0" style="background: var(--accent); color: white;">
+        <i class="fa-solid fa-sliders me-2"></i>私聊全局设置
+    </div>
+    <div class="card-body">
+        <div class="row g-3 align-items-center">
+            <div class="col-md-4">
+                <div class="form-check form-switch d-flex align-items-center gap-2 mb-0 p-0">
+                    <input class="form-check-input flex-shrink-0" type="checkbox" id="start_msg_open"
+                           {{ 'checked' if conf.get('start_msg_open', True) }}
+                           style="width: 2.5em; height: 1.4em; cursor: pointer;">
+                    <label class="form-check-label fw-bold ms-2" for="start_msg_open">启用私聊欢迎消息</label>
+                </div>
+                <div class="text-muted small mt-1">关闭后机器人不回复私聊 /start</div>
+            </div>
+            <div class="col-md-8">
+                <label class="fw-bold small mb-1" for="msg_private_start">兜底消息 <span class="text-muted fw-normal">（无匹配自定义消息时发送）</span></label>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="msg_private_start"
+                           value="{{ conf.get('msg_private_start', '👋 你好！我是散修群管机器人。') }}"
+                           placeholder="👋 你好！我是散修群管机器人。">
+                    <button class="btn btn-primary" type="button" onclick="savePrivateSettings()">
+                        <i class="fa-solid fa-floppy-disk me-1"></i>保存
+                    </button>
+                </div>
+                <div class="text-muted small mt-1">支持 HTML 格式（如 <code>&lt;b&gt;加粗&lt;/b&gt;</code>）</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="table-container">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-4">消息类型</th>
+                    <th>媒体类型</th>
+                    <th>内容预览</th>
+                    <th>链接按钮</th>
+                    <th>状态</th>
+                    <th class="text-end pe-4">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in start_messages %}
+                <tr data-id="{{ item.id }}">
+                    <td class="ps-4 fw-bold">
+                        {% if item.message_type == 'admin' %}
+                        <span class="badge bg-danger">管理员</span>
+                        {% else %}
+                        <span class="badge bg-primary">普通用户</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if item.media_type == 'image' %}
+                        <i class="fa-solid fa-image text-primary"></i> 图片
+                        {% elif item.media_type == 'video' %}
+                        <i class="fa-solid fa-video text-danger"></i> 视频
+                        {% else %}
+                        <i class="fa-solid fa-font text-secondary"></i> 文本
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            {% if item.content %}{{ item.content[:50] }}{% if item.content|length > 50 %}...{% endif %}{% endif %}
+                        </div>
+                    </td>
+                    <td>
+                        {% set link_count = (item.links|from_json|length if item.links else 0) %}
+                        {% if link_count > 0 %}
+                        <span class="badge bg-info">{{ link_count }} 个按钮</span>
+                        {% else %}
+                        <span class="text-muted">无</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if item.is_active %}
+                        <span class="badge-status bg-success">启用</span>
+                        {% else %}
+                        <span class="badge-status bg-secondary">停用</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end pe-4">
+                        <div class="d-flex gap-1 align-items-end">
+                            <button class="action-btn btn btn-sm btn-warning text-white" onclick="toggleItem({{ item.id }})" title="切换状态">
+                                <i class="fa-solid fa-toggle-on"></i>
+                            </button>
+                            <button class="action-btn btn btn-sm btn-primary" onclick="editItem({{ item.id }})" title="编辑">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button class="action-btn btn btn-sm btn-danger" onclick="deleteItem({{ item.id }})" title="删除">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% if not start_messages %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">
+                        <i class="fa-solid fa-inbox fa-3x mb-3 d-block"></i>
+                        暂无 /start 消息，点击右上角添加
+                    </td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Pagination Controls -->
+{% from 'pagination.html' import pagination %}
+{{ pagination(current_page, total_pages, per_page, total_items) }}
+
+<!-- Add/Edit Modal -->
+<div class="modal fade" id="itemModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="modalTitle">添加 /start 消息</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="itemForm">
+                    <input type="hidden" id="item_id">
+                    
+                    <!-- Message Type Selection -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">消息类型 <span class="text-danger">*</span></label>
+                        <div class="d-flex gap-3">
+                            <button type="button" class="btn media-type-btn flex-fill active" data-type="user" onclick="selectMessageType('user', this)">
+                                <i class="fa-solid fa-user me-2"></i>普通用户
+                            </button>
+                            <button type="button" class="btn media-type-btn flex-fill" data-type="admin" onclick="selectMessageType('admin', this)">
+                                <i class="fa-solid fa-user-shield me-2"></i>管理员
+                            </button>
+                        </div>
+                        <input type="hidden" id="message_type" value="user">
+                        <small class="text-muted">管理员和普通用户可以看到不同的 /start 消息</small>
+                    </div>
+                    
+                    <!-- Media Type Selection -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">媒体类型</label>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn media-type-btn flex-fill active" data-type="text" onclick="selectMediaType('text', this)">
+                                <i class="fa-solid fa-font me-2"></i>文本
+                            </button>
+                            <button type="button" class="btn media-type-btn flex-fill" data-type="image" onclick="selectMediaType('image', this)">
+                                <i class="fa-solid fa-image me-2"></i>图片
+                            </button>
+                            <button type="button" class="btn media-type-btn flex-fill" data-type="video" onclick="selectMediaType('video', this)">
+                                <i class="fa-solid fa-video me-2"></i>视频
+                            </button>
+                        </div>
+                        <input type="hidden" id="media_type" value="text">
+                    </div>
+                    
+                    <!-- Media URL (for image/video) -->
+                    <div class="mb-3" id="mediaUrlGroup" style="display:none;">
+                        <label class="form-label fw-bold">媒体链接</label>
+                        <input type="text" class="form-control" id="media_url" placeholder="https://...">
+                    </div>
+                    
+                    <!-- Content Editor -->
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">消息内容</label>
+                        <div class="editor-toolbar d-flex flex-wrap gap-2 align-items-center">
+                            <div class="btn-group rounded shadow-sm">
+                                <button type="button" class="btn-toolbar-action" onclick="cmd('bold')" title="加粗"><i class="fa-solid fa-bold"></i></button>
+                                <button type="button" class="btn-toolbar-action" onclick="cmd('italic')" title="斜体"><i class="fa-solid fa-italic"></i></button>
+                                <button type="button" class="btn-toolbar-action" onclick="cmd('underline')" title="下划线"><i class="fa-solid fa-underline"></i></button>
+                            </div>
+                            <div class="btn-group rounded shadow-sm">
+                                <button type="button" class="btn-toolbar-action" onclick="link()" title="添加链接"><i class="fa-solid fa-link"></i></button>
+                                <button type="button" class="btn-toolbar-action" onclick="cmd('removeFormat')" title="清除格式"><i class="fa-solid fa-eraser"></i></button>
+                            </div>
+                            <div class="btn-group rounded shadow-sm">
+                                <button type="button" class="btn-toolbar-action" onclick="wrapTelegramFormat('code')" title="点击复制"><i class="fa-solid fa-copy"></i></button>
+                                <button type="button" class="btn-toolbar-action" onclick="wrapTelegramFormat('pre')" title="代码块"><i class="fa-solid fa-code"></i></button>
+                                <button type="button" class="btn-toolbar-action" onclick="wrapTelegramFormat('tg-spoiler')" title="剧透"><i class="fa-solid fa-eye-slash"></i></button>
+                                <button type="button" class="btn-toolbar-action" onclick="wrapTelegramFormat('blockquote')" title="引用"><i class="fa-solid fa-quote-left"></i></button>
+                            </div>
+                        </div>
+                        <div id="editor" class="form-control" contenteditable="true" style="border-radius: 0 0 10px 10px; min-height: 150px; padding: 1rem; font-family: 'Courier New', Consolas, monospace;"></div>
+                    </div>
+                    
+                    <!-- Link Buttons -->
+                    <div class="mb-3">
+                        <label class="form-label fw-bold mb-2">链接按钮</label>
+                        <div id="linksContainer"></div>
+                        <button type="button" class="btn add-row-button" onclick="addNewRow()">
+                            <i class="fa-solid fa-plus me-2"></i>新增一行按钮
+                        </button>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary px-4" onclick="saveItem()">
+                    <i class="fa-solid fa-save me-2"></i>保存
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Button Edit Modal -->
+<div class="modal fade" id="buttonEditModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="buttonEditModalTitle">编辑按钮</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="edit_row_index">
+                <input type="hidden" id="edit_button_index">
+                
+                <div class="mb-3">
+                    <label class="form-label fw-bold">按钮文字 <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="button_text" placeholder="请输入按钮文字" required>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label fw-bold">链接 <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="button_url" placeholder="http:// 或 https:// 或 tg://" required>
+                    <div class="form-text">支持 http://, https:// 或 tg 开头的链接</div>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveButtonEdit()">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const groupId = {{ group.id }};
+    let allItems = JSON.parse({{ start_messages_json|tojson }});
+    let currentLinks = [];
+    const existingConf = {{ conf | tojson | safe }};
+    
+    // Pagination functions
+    function updateUrl(params) {
+        try {
+            const url = new URL(window.location.href);
+            for (const [key, value] of Object.entries(params)) {
+                url.searchParams.set(key, value);
+            }
+            window.location.href = url.toString();
+        } catch (error) {
+            console.error('Failed to update URL:', error);
+            alert('导航失败，请刷新页面重试');
+        }
+    }
+    
+    function selectMessageType(type, btn) {
+        document.querySelectorAll('[data-type]').forEach(b => {
+            if (b.closest('.mb-4')?.querySelector('.form-label')?.textContent.includes('消息类型')) {
+                b.classList.remove('active');
+            }
+        });
+        btn.classList.add('active');
+        document.getElementById('message_type').value = type;
+    }
+    
+    function selectMediaType(type, btn) {
+        document.querySelectorAll('[data-type]').forEach(b => {
+            if (b.closest('.mb-4')?.querySelector('.form-label')?.textContent.includes('媒体类型')) {
+                b.classList.remove('active');
+            }
+        });
+        btn.classList.add('active');
+        document.getElementById('media_type').value = type;
+        document.getElementById('mediaUrlGroup').style.display = (type === 'image' || type === 'video') ? 'block' : 'none';
+    }
+    
+    function cmd(c, v) {
+        document.getElementById('editor').focus();
+        document.execCommand(c, false, v);
+    }
+    
+    function link() { showRichLinkDialog(document.getElementById('editor')); }
+    
+    function addNewRow() {
+        // Find the next available row index
+        const maxRow = currentLinks.length > 0 ? Math.max(...currentLinks.map(l => l.row)) : -1;
+        const newRow = maxRow + 1;
+        
+        // Open edit modal for new button in new row (don't create empty button yet)
+        addButtonToRow(newRow);
+    }
+    
+    function addButtonToRow(rowIndex) {
+        // Open modal to add new button to specific row
+        document.getElementById('buttonEditModalTitle').textContent = `第 ${rowIndex + 1} 行新增按钮`;
+        document.getElementById('edit_row_index').value = rowIndex;
+        document.getElementById('edit_button_index').value = '-1'; // -1 means new button
+        document.getElementById('button_text').value = '';
+        document.getElementById('button_url').value = '';
+        
+        const modal = new bootstrap.Modal(document.getElementById('buttonEditModal'));
+        modal.show();
+    }
+    
+    function editButton(rowIndex, buttonIndex) {
+        // Get buttons in this row
+        const buttonsInRow = currentLinks.filter(link => link.row === rowIndex);
+        const button = buttonsInRow[buttonIndex];
+        
+        document.getElementById('buttonEditModalTitle').textContent = `第 ${rowIndex + 1} 行第 ${buttonIndex + 1} 个按钮`;
+        document.getElementById('edit_row_index').value = rowIndex;
+        document.getElementById('edit_button_index').value = buttonIndex;
+        document.getElementById('button_text').value = button.text;
+        document.getElementById('button_url').value = button.url;
+        
+        const modal = new bootstrap.Modal(document.getElementById('buttonEditModal'));
+        modal.show();
+    }
+    
+    function saveButtonEdit() {
+        const rowIndex = parseInt(document.getElementById('edit_row_index').value);
+        const buttonIndex = parseInt(document.getElementById('edit_button_index').value);
+        const text = document.getElementById('button_text').value.trim();
+        const url = document.getElementById('button_url').value.trim();
+        
+        // Validate
+        if (!text) {
+            alert('请输入按钮文字');
+            return;
+        }
+        if (!url) {
+            alert('请输入链接');
+            return;
+        }
+        if (!url.startsWith('http://') && !url.startsWith('https://') && !url.startsWith('tg')) {
+            alert('链接必须以 http://, https:// 或 tg 开头');
+            return;
+        }
+        
+        if (buttonIndex === -1) {
+            // Add new button to row
+            const buttonsInRow = currentLinks.filter(link => link.row === rowIndex);
+            const order = buttonsInRow.length;
+            currentLinks.push({ text, url, row: rowIndex, order });
+        } else {
+            // Edit existing button
+            const buttonsInRow = currentLinks.filter(link => link.row === rowIndex);
+            const actualButton = buttonsInRow[buttonIndex];
+            const actualIndex = currentLinks.indexOf(actualButton);
+            currentLinks[actualIndex] = { ...actualButton, text, url };
+        }
+        
+        renderLinks();
+        
+        // Close modal
+        const modalElement = document.getElementById('buttonEditModal');
+        const modalInstance = bootstrap.Modal.getInstance(modalElement);
+        if (modalInstance) {
+            modalInstance.hide();
+        }
+    }
+    
+    function removeButton(rowIndex, buttonIndex) {
+        if (!confirm('确定要删除这个按钮吗？')) return;
+        
+        const buttonsInRow = currentLinks.filter(link => link.row === rowIndex);
+        const actualButton = buttonsInRow[buttonIndex];
+        const actualIndex = currentLinks.indexOf(actualButton);
+        
+        currentLinks.splice(actualIndex, 1);
+        
+        // Reorder buttons in this row
+        const remainingButtons = currentLinks.filter(link => link.row === rowIndex);
+        remainingButtons.forEach((btn, idx) => {
+            btn.order = idx;
+        });
+        
+        renderLinks();
+    }
+    
+    function moveRowUp(rowIndex) {
+        if (rowIndex === 0) return;
+        
+        // Swap row indices
+        currentLinks.forEach(link => {
+            if (link.row === rowIndex) link.row = rowIndex - 1;
+            else if (link.row === rowIndex - 1) link.row = rowIndex;
+        });
+        
+        renderLinks();
+    }
+    
+    function moveRowDown(rowIndex) {
+        const maxRow = Math.max(...currentLinks.map(l => l.row), -1);
+        if (rowIndex >= maxRow) return;
+        
+        // Swap row indices
+        currentLinks.forEach(link => {
+            if (link.row === rowIndex) link.row = rowIndex + 1;
+            else if (link.row === rowIndex + 1) link.row = rowIndex;
+        });
+        
+        renderLinks();
+    }
+    
+    function deleteRow(rowIndex) {
+        if (!confirm('确定要删除这一行的所有按钮吗？')) return;
+        
+        // Remove all buttons in this row
+        currentLinks = currentLinks.filter(link => link.row !== rowIndex);
+        
+        // Reindex rows
+        const uniqueRows = [...new Set(currentLinks.map(l => l.row))].sort((a, b) => a - b);
+        uniqueRows.forEach((oldRow, newRow) => {
+            currentLinks.forEach(link => {
+                if (link.row === oldRow) link.row = newRow;
+            });
+        });
+        
+        renderLinks();
+    }
+    
+    function renderLinks() {
+        const container = document.getElementById('linksContainer');
+        
+        if (currentLinks.length === 0) {
+            container.innerHTML = '<div class="text-muted small text-center py-3">暂无按钮，点击"新增一行按钮"开始添加</div>';
+            return;
+        }
+        
+        // Group buttons by row
+        const buttonsByRow = {};
+        currentLinks.forEach(link => {
+            if (!buttonsByRow[link.row]) {
+                buttonsByRow[link.row] = [];
+            }
+            buttonsByRow[link.row].push(link);
+        });
+        
+        // Sort buttons within each row by order
+        Object.keys(buttonsByRow).forEach(row => {
+            buttonsByRow[row].sort((a, b) => a.order - b.order);
+        });
+        
+        // Get sorted row indices
+        const rows = Object.keys(buttonsByRow).map(r => parseInt(r)).sort((a, b) => a - b);
+        
+        container.innerHTML = rows.map((rowIndex, displayIndex) => {
+            const buttons = buttonsByRow[rowIndex];
+            const buttonsHtml = buttons.map((btn, btnIdx) => `
+                <span class="link-button-badge" onclick="editButton(${rowIndex}, ${btnIdx})">
+                    ${btn.text || '(未命名)'}
+                    <button type="button" class="btn-close btn-close-white" onclick="event.stopPropagation(); removeButton(${rowIndex}, ${btnIdx})"></button>
+                </span>
+            `).join('');
+            
+            return `
+                <div class="link-row-container">
+                    <div class="link-row-header">
+                        <span class="link-row-title">第 ${displayIndex + 1} 行</span>
+                        <div class="d-flex gap-2 align-items-center">
+                            ${displayIndex > 0 ? `<button type="button" class="btn btn-sm btn-outline-secondary" onclick="moveRowUp(${rowIndex})" title="上移"><i class="fa-solid fa-arrow-up"></i></button>` : ''}
+                            ${displayIndex < rows.length - 1 ? `<button type="button" class="btn btn-sm btn-outline-secondary" onclick="moveRowDown(${rowIndex})" title="下移"><i class="fa-solid fa-arrow-down"></i></button>` : ''}
+                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteRow(${rowIndex})" title="删除行"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>
+                    <div class="link-buttons-display">
+                        ${buttonsHtml}
+                        <button type="button" class="btn btn-sm btn-primary add-button-to-row" onclick="addButtonToRow(${rowIndex})" title="本行新增按钮" aria-label="本行新增按钮">
+                            <i class="fa-solid fa-plus"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+    
+    function openAddModal() {
+        document.getElementById('modalTitle').textContent = '添加 /start 消息';
+        document.getElementById('itemForm').reset();
+        document.getElementById('item_id').value = '';
+        document.getElementById('editor').innerHTML = '';
+        currentLinks = [];
+        renderLinks();
+        
+        // Reset media type buttons
+        selectMessageType('user', document.querySelector('[data-type="user"]'));
+        selectMediaType('text', document.querySelector('[data-type="text"]'));
+        
+        const modal = new bootstrap.Modal(document.getElementById('itemModal'));
+        modal.show();
+    }
+    
+    function editItem(id) {
+        const item = allItems.find(i => i.id === id);
+        if (!item) return;
+        
+        document.getElementById('modalTitle').textContent = '编辑 /start 消息';
+        document.getElementById('item_id').value = item.id;
+        document.getElementById('editor').innerHTML = templateToHtml(item.content || '');
+        document.getElementById('media_url').value = item.media_url || '';
+        
+        // Set message type
+        const messageTypeBtn = document.querySelector(`[data-type="${item.message_type}"]`);
+        if (messageTypeBtn && messageTypeBtn.closest('.mb-4')?.querySelector('.form-label')?.textContent.includes('消息类型')) {
+            selectMessageType(item.message_type, messageTypeBtn);
+        }
+        
+        // Set media type
+        const mediaTypeBtn = document.querySelector(`[data-type="${item.media_type}"]`);
+        if (mediaTypeBtn && mediaTypeBtn.closest('.mb-4')?.querySelector('.form-label')?.textContent.includes('媒体类型')) {
+            selectMediaType(item.media_type, mediaTypeBtn);
+        }
+        
+        try {
+            currentLinks = JSON.parse(item.links || '[]');
+            // Normalize old-format links that may be missing 'row' or 'order' fields.
+            // Without these fields, renderLinks would fail silently (NaN key lookup).
+            currentLinks = currentLinks.map((link, index) => ({
+                row: (link.row !== undefined && link.row !== null) ? link.row : 0,
+                order: (link.order !== undefined && link.order !== null) ? link.order : index,
+                text: link.text || '',
+                url: link.url || ''
+            }));
+        } catch (e) {
+            currentLinks = [];
+        }
+        renderLinks();
+        
+        const modal = new bootstrap.Modal(document.getElementById('itemModal'));
+        modal.show();
+    }
+    
+    async function saveItem() {
+        const id = document.getElementById('item_id').value;
+        const data = {
+            group_id: groupId,
+            message_type: document.getElementById('message_type').value,
+            media_type: document.getElementById('media_type').value,
+            media_url: document.getElementById('media_url').value,
+            content: htmlToTemplate(document.getElementById('editor').innerHTML),
+            links: JSON.stringify(currentLinks.filter(l => l.text && l.url))
+        };
+        
+        if (id) data.id = parseInt(id);
+        
+        try {
+            const res = await fetch('/core/api/save_start_message', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await res.json();
+            
+            if (result.status === 'ok') {
+                location.reload();
+            } else {
+                alert('保存失败: ' + (result.msg || '未知错误'));
+            }
+        } catch (e) {
+            alert('网络请求错误');
+        }
+    }
+    
+    async function toggleItem(id) {
+        if (!confirm('确定要切换状态吗？')) return;
+        
+        try {
+            const res = await fetch('/core/api/toggle_start_message', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: id })
+            });
+            const result = await res.json();
+            
+            if (result.status === 'ok') {
+                location.reload();
+            } else {
+                alert('操作失败: ' + (result.msg || '未知错误'));
+            }
+        } catch (e) {
+            alert('网络请求错误');
+        }
+    }
+    
+    function showEmptyState() {
+        const tbody = document.querySelector('.table tbody');
+        if (tbody) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">
+                        <i class="fa-solid fa-inbox fa-3x mb-3 d-block"></i>
+                        暂无 /start 消息，点击右上角添加
+                    </td>
+                </tr>
+            `;
+        }
+    }
+    
+    async function deleteItem(id) {
+        if (!confirm('确定要删除这条消息吗？')) return;
+        
+        try {
+            const res = await fetch('/core/api/delete_start_message', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: id })
+            });
+            const result = await res.json();
+            
+            if (result.status === 'ok') {
+                // Remove from local data
+                const index = allItems.findIndex(item => item.id === id);
+                if (index > -1) {
+                    allItems.splice(index, 1);
+                }
+                
+                // Remove row from table
+                const row = document.querySelector(`tr[data-id="${id}"]`);
+                if (row) {
+                    row.remove();
+                }
+                
+                // Check if table is now empty and show empty message
+                const tbody = document.querySelector('.table tbody');
+                const remainingRows = tbody ? tbody.querySelectorAll('tr[data-id]') : [];
+                if (remainingRows.length === 0) {
+                    showEmptyState();
+                }
+                
+                // Show success message
+                alert('删除成功');
+            } else {
+                alert('删除失败: ' + (result.msg || '未知错误'));
+            }
+        } catch (e) {
+            alert('网络请求错误');
+        }
+    }
+
+    async function savePrivateSettings() {
+        const mergedConfig = Object.assign({}, existingConf, {
+            start_msg_open: document.getElementById('start_msg_open').checked,
+            msg_private_start: document.getElementById('msg_private_start').value
+        });
+        const data = {
+            group_id: groupId,
+            config: mergedConfig
+        };
+        try {
+            const res = await fetch('/core/api/save_settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await res.json();
+            if (result && result.status === 'ok') {
+                alert('私聊设置已保存');
+            } else {
+                alert('保存失败，请重试');
+            }
+        } catch (e) {
+            alert('网络请求错误，保存失败');
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+    .backup-section {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 10px;
+        padding: 1.5rem;
+        margin-bottom: 1.5rem;
+    }
+    
+    .backup-section h5 {
+        color: var(--accent);
+        margin-bottom: 1rem;
+        font-size: 1.1rem;
+    }
+    
+    .btn-action {
+        padding: 0.75rem 2rem;
+        border-radius: 8px;
+        font-weight: 500;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-export {
+        background: var(--accent);
+        color: white;
+        border: none;
+    }
+    
+    .btn-export:hover {
+        box-shadow: var(--hover-shadow);
+    }
+    
+    .btn-import {
+        background: #ef4444;
+        color: white;
+        border: none;
+    }
+    
+    .btn-import:hover {
+        box-shadow: var(--hover-shadow);
+    }
+    
+    .info-text {
+        color: var(--text-muted);
+        font-size: 0.9rem;
+        margin-top: 0.5rem;
+    }
+    
+    .file-upload {
+        border: 2px dashed var(--border-color);
+        border-radius: 8px;
+        padding: 2rem;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    
+    .file-upload:hover {
+        border-color: var(--accent);
+        background: rgba(59, 130, 246, 0.05);
+    }
+    
+    .file-upload.dragover {
+        border-color: var(--accent);
+        background: rgba(59, 130, 246, 0.1);
+    }
+</style>
+
+<div class="page-header">
+    <h4 class="fw-bold mb-1"><i class="fa-solid fa-database me-2"></i>配置备份与恢复</h4>
+    <p class="mb-0 opacity-75">导出和导入群组配置</p>
+</div>
+
+<div class="backup-section">
+    <h5><i class="bi bi-download"></i> 导出配置</h5>
+    <p>导出当前群组/频道的可配置项为 JSON 文件。现已包含：</p>
+    <ul class="info-text" style="padding-left: 1.25rem;">
+        <li>群配置与资料字段（功能配置、其他设置中的开关和文案）</li>
+        <li>自动回复、定时消息、/start 消息、群底部按钮</li>
+        <li>积分规则、积分回复、积分商城/兑换、竞拍、成员等级</li>
+        <li>关键词过滤、进退群、垃圾防护、强制订阅、不活跃用户、定时开关群、邀请活动</li>
+        <li>同步规则、抽奖、投票、问答、插件开关</li>
+        <li>频道转发规则、消息模板、频道帖按钮、优惠券配置</li>
+    </ul>
+    <p class="info-text mb-3">默认不含认证用户和积分。无论是否勾选，均不导出群成员同步表、兑换记录、同步日志、邀请记录、警告和统计等运营数据，以及 Bot Token、小号 session、api_hash 等机密信息。</p>
+    <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" id="includeUsersPoints">
+        <label class="form-check-label" for="includeUsersPoints">包含认证用户和积分（含余额与流水）</label>
+        <div class="info-text">导入此快照会替换目标群的认证用户名单、积分余额与流水；不含此部分的旧备份不会修改它们。请妥善保管用户资料。</div>
+    </div>
+    <button class="btn btn-export" onclick="exportConfig()">
+        <i class="bi bi-file-earmark-arrow-down"></i> 导出配置
+    </button>
+    <div class="info-text">
+        <i class="bi bi-info-circle"></i> 导出的文件可用于备份或迁移到其他群组
+    </div>
+</div>
+
+<div class="backup-section">
+    <h5><i class="bi bi-upload"></i> 导入配置</h5>
+    <p>从 JSON 文件导入配置。兼容旧版备份（只含自动回复、定时消息、积分规则、成员等级等字段的文件也可以导入，缺的部分会跳过，不会报错）。导入会更新已有的群配置，其他项目按名称补齐，不会清空未包含在文件里的数据。</p>
+    
+    <div class="file-upload" id="fileUpload">
+        <i class="bi bi-cloud-upload" style="font-size: 3rem; color: var(--accent);"></i>
+        <p class="mt-3 mb-0">点击选择文件或拖拽文件到此处</p>
+        <input type="file" id="fileInput" accept=".json" style="display: none;">
+    </div>
+    
+    <div class="info-text mt-3">
+        <i class="bi bi-exclamation-triangle"></i> 请谨慎操作，导入前建议先导出当前配置作为备份
+    </div>
+</div>
+
+<script>
+function exportConfig() {
+    fetch('/core/group/{{ group.id }}/backup/export?include_users_points=' + (document.getElementById('includeUsersPoints').checked ? '1' : '0'))
+        .then(response => {
+            if (!response.ok) throw new Error('配置导出失败，请检查登录状态后重试');
+            return response.json();
+        })
+        .then(data => {
+            // Create download link
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+            a.download = `group_${data.group_info.chat_id}_config_${timestamp}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            alert('✅ 配置导出成功！');
+        })
+        .catch(error => {
+            console.error('Export error:', error);
+            alert('❌ 导出失败: ' + error.message);
+        });
+}
+
+function importConfig(file) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const config = JSON.parse(e.target.result);
+            
+            if (!confirm('确定要导入此配置吗？这将覆盖部分现有配置。' + (Object.prototype.hasOwnProperty.call(config, 'users_points') ? '\n⚠️ 此文件含完整运营快照，将替换本群全部认证用户、积分余额与流水（包括空快照）。' : ''))) {
+                return;
+            }
+            
+            fetch('/core/group/{{ group.id }}/backup/import', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(config)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('✅ ' + data.message);
+                    location.reload();
+                } else {
+                    alert('❌ 导入失败: ' + (data.error || '未知错误'));
+                }
+            })
+            .catch(error => {
+                console.error('Import error:', error);
+                alert('❌ 导入失败: ' + error.message);
+            });
+        } catch (error) {
+            alert('❌ 文件格式错误: ' + error.message);
+        }
+    };
+    reader.readAsText(file);
+}
+
+// File upload handlers
+const fileUpload = document.getElementById('fileUpload');
+const fileInput = document.getElementById('fileInput');
+
+fileUpload.addEventListener('click', () => fileInput.click());
+
+fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+        importConfig(e.target.files[0]);
+    }
+});
+
+// Drag and drop
+fileUpload.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    fileUpload.classList.add('dragover');
+});
+
+fileUpload.addEventListener('dragleave', () => {
+    fileUpload.classList.remove('dragover');
+});
+
+fileUpload.addEventListener('drop', (e) => {
+    e.preventDefault();
+    fileUpload.classList.remove('dragover');
+    
+    if (e.dataTransfer.files.length > 0) {
+        importConfig(e.dataTransfer.files[0]);
+    }
+});
+</script>
+
+{% endblock %}

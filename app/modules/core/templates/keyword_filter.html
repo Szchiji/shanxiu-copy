@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% from "components.html" import toast_notification, loading_spinner, feature_description %}
+{% block content %}
+{{ toast_notification() }}
+{{ loading_spinner() }}
+
+<style></style>
+
+<div class="page-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-filter me-2"></i>关键词过滤</h4>
+            <p class="mb-0 opacity-75" style="font-size: 0.85rem;">过滤包含特定关键词的消息，支持删除或禁言操作</p>
+        </div>
+        <button class="btn btn-light fw-bold" onclick="showAddModal()">
+            <i class="fa-solid fa-plus me-2"></i>添加过滤词
+        </button>
+    </div>
+</div>
+
+{% call feature_description('keyword_filter') %}
+<ul>
+    <li>添加关键词后，机器人会自动检测群内消息是否包含这些词汇。</li>
+    <li><strong>黑名单</strong>：包含该词的消息将被删除，可同时对发送者禁言。</li>
+    <li><strong>白名单</strong>：仅允许包含该词的消息，其余会被过滤（适合频道转发群）。</li>
+    <li>支持精确匹配和正则表达式两种模式。</li>
+</ul>
+{% endcall %}
+
+<div class="table-container">
+    <div class="list-section-header">
+        <i class="fa-solid fa-list text-primary"></i>过滤规则
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="filtersList">
+            <thead>
+                <tr>
+                    <th class="ps-3 ps-md-4">关键词</th>
+                    <th>类型</th>
+                    <th class="hide-mobile">匹配</th>
+                    <th class="hide-mobile">动作</th>
+                    <th>状态</th>
+                    <th class="text-end pe-3 pe-md-4">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in filters %}
+                <tr>
+                    <td class="ps-3 ps-md-4"><code class="list-text-preview" title="{{ f.keyword|e }}">{{ f.keyword }}</code></td>
+                    <td>
+                        <span class="badge {% if f.filter_type == 'blacklist' %}bg-danger{% else %}bg-success{% endif %}">
+                            {{ '黑名单' if f.filter_type == 'blacklist' else '白名单' }}
+                        </span>
+                    </td>
+                    <td class="hide-mobile">{{ {'contains': '包含', 'exact': '精确', 'regex': '正则'}[f.match_type] }}</td>
+                    <td class="hide-mobile">{{ {'delete': '删除', 'warn': '警告', 'mute': '禁言', 'kick': '踢出', 'ban': '封禁'}[f.action] }}</td>
+                    <td>
+                        <span class="badge {{ 'bg-success' if f.is_active else 'bg-secondary' }}">
+                            {{ '已启用' if f.is_active else '已禁用' }}
+                        </span>
+                    </td>
+                    <td class="pe-3 pe-md-4">
+                        <div class="d-flex gap-1 align-items-center justify-content-end">
+                            <button class="action-btn btn btn-sm btn-primary" title="编辑" onclick="editFilter({{ f.id }})">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button class="action-btn btn btn-sm btn-danger" title="删除" onclick="deleteFilter({{ f.id }})">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="list-empty-cell">
+                        <i class="fa-solid fa-inbox fa-2x mb-2 d-block opacity-50"></i>
+                        暂无关键词过滤规则，点击上方按钮添加
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="filterModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">关键词过滤</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="filter_id">
+                
+                <div class="mb-3">
+                    <label class="form-label fw-bold">关键词</label>
+                    <input type="text" class="form-control" id="keyword" placeholder="输入要过滤的关键词">
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">过滤类型</label>
+                    <select class="form-select" id="filter_type">
+                        <option value="blacklist">黑名单（拦截匹配的消息）</option>
+                        <option value="whitelist">白名单（仅允许匹配的消息）</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">匹配方式</label>
+                    <select class="form-select" id="match_type">
+                        <option value="contains">包含（消息包含关键词）</option>
+                        <option value="exact">精确（消息完全匹配关键词）</option>
+                        <option value="regex">正则表达式</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">执行动作</label>
+                    <select class="form-select" id="action">
+                        <option value="delete">删除消息</option>
+                        <option value="warn">发送警告</option>
+                        <option value="mute">禁言用户（10分钟）</option>
+                        <option value="kick">踢出用户</option>
+                        <option value="ban">封禁用户</option>
+                    </select>
+                </div>
+
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="is_active" checked>
+                    <label class="form-check-label fw-bold" for="is_active">启用此规则</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveFilter()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const filtersData = JSON.parse({{ filters_json|tojson }});
+let currentModal = null;
+
+function showAddModal() {
+    document.getElementById('filter_id').value = '';
+    document.getElementById('keyword').value = '';
+    document.getElementById('filter_type').value = 'blacklist';
+    document.getElementById('match_type').value = 'contains';
+    document.getElementById('action').value = 'delete';
+    document.getElementById('is_active').checked = true;
+    
+    currentModal = new bootstrap.Modal(document.getElementById('filterModal'));
+    currentModal.show();
+}
+
+function editFilter(id) {
+    const filter = filtersData.find(f => f.id === id);
+    if (!filter) return;
+    
+    document.getElementById('filter_id').value = filter.id;
+    document.getElementById('keyword').value = filter.keyword;
+    document.getElementById('filter_type').value = filter.filter_type;
+    document.getElementById('match_type').value = filter.match_type;
+    document.getElementById('action').value = filter.action;
+    document.getElementById('is_active').checked = filter.is_active;
+    
+    currentModal = new bootstrap.Modal(document.getElementById('filterModal'));
+    currentModal.show();
+}
+
+function saveFilter() {
+    const data = {
+        group_id: {{ group.id }},
+        id: document.getElementById('filter_id').value || 0,
+        keyword: document.getElementById('keyword').value,
+        filter_type: document.getElementById('filter_type').value,
+        match_type: document.getElementById('match_type').value,
+        action: document.getElementById('action').value,
+        is_active: document.getElementById('is_active').checked
+    };
+
+    if (!data.keyword.trim()) {
+        alert('请输入关键词');
+        return;
+    }
+
+    fetch('/core/api/save_keyword_filter', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.status === 'ok') {
+            showToast('保存成功！', 'success');
+                setTimeout(() => location.reload(), 1000);
+        } else {
+            showToast('保存失败: ' + (d.msg || '未知错误'));
+        }
+    })
+    .catch(e => {
+        console.error(e);
+        showToast('网络错误', 'error');
+            console.error('操作失败:', e);
+    });
+}
+
+function deleteFilter(id) {
+    if (!confirm('确定要删除此过滤规则吗？')) return;
+    
+    fetch('/core/api/delete_keyword_filter', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({id: id})
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.status === 'ok') {
+            showToast('删除成功！', 'success');
+                setTimeout(() => location.reload(), 1000);
+        } else {
+            alert('❌ 删除失败: ' + (d.msg || '未知错误'));
+        }
+    })
+    .catch(e => {
+        console.error(e);
+        showToast('网络错误', 'error');
+            console.error('操作失败:', e);
+    });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% from "components.html" import toast_notification, loading_spinner %}
+{% block content %}
+{{ toast_notification() }}
+{{ loading_spinner() }}
+<style>
+.report-detail-shell{--rd-border:var(--border-color,#e2e8f0);--rd-muted:var(--text-secondary,#64748b)}
+.report-detail-shell .rd-hero{border:1px solid var(--rd-border);border-radius:16px;background:var(--bg-card,#fff);box-shadow:var(--card-shadow,0 1px 4px #0000000d)}
+.report-detail-shell .hero-label{text-transform:uppercase;letter-spacing:.06em;font-size:.72rem;color:var(--accent,#3b82f6);font-weight:750}.report-detail-shell h1{font-size:clamp(1.35rem,2.5vw,2rem);letter-spacing:-.025em}
+.report-detail-shell .rd-flow{display:flex;align-items:flex-start;gap:0;margin-top:1.1rem}.report-detail-shell .rd-step{flex:1;text-align:center;position:relative;color:var(--rd-muted);font-size:.72rem}.report-detail-shell .rd-step:not(:last-child):after{content:"";height:2px;background:var(--rd-border);position:absolute;top:10px;left:60%;right:-40%;z-index:0}.report-detail-shell .rd-step .dot{position:relative;z-index:1;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;margin:0 auto .35rem;border:2px solid var(--rd-border);background:var(--bg-card,#fff);font-size:.62rem}.report-detail-shell .rd-step.done{color:#15803d}.report-detail-shell .rd-step.done .dot{color:#fff;background:#16a34a;border-color:#16a34a}.report-detail-shell .rd-step.current{color:var(--accent,#3b82f6);font-weight:700}.report-detail-shell .rd-step.current .dot{background:var(--accent,#3b82f6);border-color:var(--accent,#3b82f6);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent,#3b82f6) 16%,transparent)}
+.report-detail-shell .rd-action{position:sticky;top:.5rem;z-index:6;border:1px solid var(--rd-border);border-radius:14px;background:color-mix(in srgb,var(--bg-card,#fff) 92%,transparent);backdrop-filter:blur(10px)}.report-detail-shell .rd-section-title{font-weight:750}.report-detail-shell .rd-answer{border:1px solid var(--rd-border);border-radius:12px;padding:.8rem;background:color-mix(in srgb,var(--bg-card,#fff) 88%,var(--rd-border))}.report-detail-shell .rd-answer .question{font-size:.76rem;color:var(--rd-muted);font-weight:650;margin-bottom:.35rem}.report-detail-shell .rd-answer .answer{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}.report-detail-shell .rd-version{position:relative;padding-left:1.4rem}.report-detail-shell .rd-version:before{content:"";position:absolute;left:.3rem;top:.25rem;bottom:-1rem;width:2px;background:var(--rd-border)}.report-detail-shell .rd-version:last-child:before{display:none}.report-detail-shell .rd-version:after{content:"";position:absolute;left:.08rem;top:.2rem;width:.65rem;height:.65rem;border-radius:50%;background:var(--accent,#3b82f6);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent,#3b82f6) 13%,transparent)}
+@media(max-width:767.98px){.report-detail-shell .rd-action{position:sticky;bottom:.5rem;top:auto}.report-detail-shell .rd-action .btn{flex:1}.report-detail-shell .rd-action .card-body{padding:.65rem}}
+</style>
+<div class="report-detail-shell">
+
+<div class="page-header">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <div class="hero-label">Report review workspace</div><h1 class="fw-bold mb-1"><i class="fa-solid fa-flag me-2"></i>报告 #{{ report.id }} <span class="text-muted fs-6">· V{{ report.version_no or 1 }}{% if report.is_latest_version %} · 最新{% endif %}</span></h1>
+            <p class="mb-0 opacity-75" style="font-size: 0.85rem;">查看内容、跟踪流程，并执行补充资料、驳回、归档等管理操作。</p>
+        </div>
+        <a href="{{ url_for('report_admin.report_list') }}" class="btn btn-outline-secondary btn-sm">返回列表</a>
+    </div>
+</div>
+
+<div class="rd-hero mb-4">
+    <div class="card-body">
+        <div class="mb-2">状态：
+            <strong>
+                {% if report.status == 'pending' %}待审核
+                {% elif report.status == 'reviewing' %}审核中
+                {% elif report.status == 'need_more_info' %}需要补充资料
+                {% elif report.status == 'approved' %}已通过
+                {% elif report.status == 'rejected' %}已驳回
+                {% elif report.status == 'archived' %}已归档
+                {% elif report.status == 'superseded' %}已由新版本替代
+                {% elif report.status == 'deleted' %}回收站
+                {% else %}{{ report.status }}{% endif %}
+            </strong>
+        </div>
+        {% set flow_status = report.status %}
+        <div class="rd-flow" aria-label="报告处理流程"><div class="rd-step done"><div class="dot"><i class="fa-solid fa-check"></i></div>提交</div><div class="rd-step {% if flow_status in ['pending','reviewing','need_more_info'] %}current{% elif flow_status in ['approved','rejected','archived'] %}done{% endif %}"><div class="dot">2</div>审核</div><div class="rd-step {% if report.publish_status=='published' %}done{% elif flow_status=='approved' %}current{% endif %}"><div class="dot">3</div>发布</div><div class="rd-step {% if report.submitter_notify_status=='notified' %}done{% elif flow_status in ['approved','rejected','need_more_info'] %}current{% endif %}"><div class="dot">4</div>通知</div></div>
+        {% if report.notify_status %}
+        <div class="mb-2">审核群通知：{% if report.notify_status == 'notified' %}已发送{% elif report.notify_status == 'failed' %}失败{% elif report.notify_status == 'unknown' %}结果未知{% elif report.notify_status == 'sending' %}发送中{% else %}{{ report.notify_status }}{% endif %}（尝试 {{ report.notify_attempts }} 次）</div>
+        {% if report.notify_status in ['sending', 'unknown'] %}
+        <div class="alert alert-warning">投递结果未知，原附件仍保留。禁止直接重发，请先核对审核群及消息绑定。</div>
+        {% elif report.status == 'pending' and report.notify_status in ['pending', 'failed'] %}
+        <form method="POST" action="{{ url_for('report_admin.report_retry_notify', report_id=report.id) }}">
+          <input type="hidden" name="csrf" value="{{ notify_csrf }}">
+          <button class="btn btn-outline-primary mb-2" type="submit">重试通知审核群</button>
+        </form>
+        {% endif %}
+        {% endif %}
+        {% if report.submitter_notify_status %}
+        <div class="mb-2">提交人通知：{% if report.submitter_notify_status == 'notified' %}已发送{% elif report.submitter_notify_status == 'failed' %}失败{% elif report.submitter_notify_status == 'unknown' %}结果未知{% elif report.submitter_notify_status == 'sending' %}发送中{% elif report.submitter_notify_status == 'skipped' %}已跳过{% else %}{{ report.submitter_notify_status }}{% endif %}（尝试 {{ report.submitter_notify_attempts or 0 }} 次）</div>
+        {% if report.submitter_notify_error %}<div class="small text-danger mb-2">最近一次错误：{{ report.submitter_notify_error }}</div>{% endif %}
+        {% if report.status in ['approved', 'rejected', 'need_more_info'] and report.submitter_notify_status in ['failed', 'unknown', 'sending'] %}
+        <form method="POST" action="{{ url_for('report_admin.report_retry_submitter_notify', report_id=report.id) }}">
+          <input type="hidden" name="csrf" value="{{ report_csrf }}">
+          <button class="btn btn-outline-primary mb-2" type="submit">重试提交人通知</button>
+        </form>
+        {% endif %}
+        {% endif %}
+        <div class="mb-2">频道发布：{% if report.publish_status == 'published' %}已发布{% elif report.publish_status == 'deleted' %}已删除频道消息{% elif report.publish_status == 'unknown' %}结果未知{% elif report.publish_status == 'not_published' %}未发布{% else %}{{ report.publish_status }}{% endif %}</div>
+        <div class="mb-2">日期：{{ created or '未知' }}</div>
+        {% if report.deleted_at %}<div class="alert alert-warning py-2 small">已于 {{ report.deleted_at }} 移入回收站{% if report.deleted_by_name %}，操作人：{{ report.deleted_by_name }}{% endif %}。频道消息、积分和审核记录均未删除。</div>{% endif %}
+        <div class="mb-2">被提交人：{{ target | safe }}</div>
+        {% if submitter %}<div class="mb-2">提交人：{{ submitter | safe }}</div>{% endif %}
+        <div class="mb-2">优先级：<strong>{{ report.priority or 0 }}</strong>
+          <form class="d-inline-flex ms-2" method="POST" action="{{ url_for('report_admin.report_action', report_id=report.id) }}">
+            <input type="hidden" name="csrf" value="{{ report_csrf }}"><input type="hidden" name="action" value="set_priority">
+            <select class="form-select form-select-sm" name="priority" onchange="this.form.submit()" style="width:110px">
+              {% for p in range(0, 10) %}<option value="{{ p }}" {% if (report.priority or 0) == p %}selected{% endif %}>P{{ p }}</option>{% endfor %}
+            </select>
+          </form>
+        </div>
+        {% if report.assigned_admin_name %}<div class="mb-2">负责人：{{ report.assigned_admin_name }}</div>{% endif %}
+        {% if report.rejection_reason_code %}<div class="mb-2">处理原因：{{ report.rejection_reason_code }}{% if report.rejection_reason_text %} · {{ report.rejection_reason_text }}{% endif %}</div>{% endif %}
+        {% if channel_link %}<div class="mb-2">频道原文：<a href="{{ channel_link }}" target="_blank" rel="noopener">打开链接</a></div>{% endif %}
+    </div>
+</div>
+
+{% if versions|length > 1 %}
+<div class="card mb-4">
+  <div class="card-header">报告版本链</div>
+  <div class="card-body">
+    <div class="d-flex flex-column gap-1">
+      {% for version in versions %}
+      <div class="rd-version mb-3"><a class="btn btn-sm {% if version.id == report.id %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ url_for('report_admin.report_detail', report_id=version.id) }}">
+        V{{ version.version_no or 1 }} · #{{ version.id }} · {% if version.status == 'pending' %}待审核{% elif version.status == 'need_more_info' %}待补充{% elif version.status == 'approved' %}已通过{% elif version.status == 'rejected' %}已驳回{% elif version.status == 'superseded' %}已由新版本替代{% else %}{{ version.status }}{% endif %}{% if version.is_latest_version %} · 最新{% endif %}
+      </a>{% if version.supplement_note %}<div class="small text-muted mt-1">{{ version.supplement_note }}</div>{% endif %}</div>
+      {% endfor %}
+    </div>
+    {% if version_diff %}
+    <hr>
+    <div class="fw-semibold mb-2">当前版本相对上一版本的差异</div>
+    {% for item in version_diff %}
+    <div class="border rounded p-2 mb-2"><span class="badge text-bg-info">{{ item.kind }}</span> <strong>{{ item.question }}</strong><div class="small text-muted mt-1">原：{{ item.before or '—' }}<br>新：{{ item.after or '—' }}</div></div>
+    {% endfor %}
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card rd-action mb-4" id="report-actions">
+  <div class="card-header">管理操作 <span class="small text-muted fw-normal ms-2">关键操作会写入审核日志</span></div>
+  <div class="card-body d-flex flex-wrap gap-2 align-items-center">
+    <form method="POST" action="{{ url_for('report_admin.report_action', report_id=report.id) }}">
+      <input type="hidden" name="csrf" value="{{ report_csrf }}"><input type="hidden" name="action" value="assign">
+      <button class="btn btn-outline-primary" type="submit">分配给我</button>
+    </form>
+    {% if report.status == 'pending' and report.publish_status != 'unknown' %}<form method="POST" action="{{ url_for('report_admin.report_action', report_id=report.id) }}" onsubmit="return confirm('确认通过并发布此报告？如果频道发布结果未知，请先核对频道，避免重复发布。');"><input type="hidden" name="csrf" value="{{ report_csrf }}"><input type="hidden" name="action" value="approve"><button class="btn btn-success" type="submit">通过并发布频道</button></form>{% endif %}
+    {% if report.publish_status == 'unknown' %}<div class="w-100 alert alert-warning mb-0">频道发布结果未知：请先核对频道。若已存在正确消息，补登记消息 ID；若确认没有发布，再允许系统重新发布。</div><form method="POST" action="{{ url_for('report_admin.report_action', report_id=report.id) }}" class="d-flex flex-wrap gap-2 align-items-center"><input type="hidden" name="csrf" value="{{ report_csrf }}"><input type="hidden" name="action" value="reconcile_publish"><input type="hidden" name="resolution" value="existing"><input class="form-control form-control-sm" name="channel_chat_id" value="{{ report.channel_chat_id or '' }}" placeholder="频道 ID / @频道" style="width:180px" required><input class="form-control form-control-sm" name="channel_msg_id" placeholder="已存在消息 ID" style="width:140px" required><button class="btn btn-outline-success btn-sm" type="submit" onclick="return confirm('确认频道中已存在该报告消息？系统不会重新发帖。');">补登记已存在消息</button></form><form method="POST" action="{{ url_for('report_admin.report_action', report_id=report.id) }}" onsubmit="return confirm('确认频道中没有该报告消息，并允许重新发布？');"><input type="hidden" name="csrf" value="{{ report_csrf }}"><input type="hidden" name="action" value="reconcile_publish"><input type="hidden" name="resolution" value="not_found"><button class="btn btn-outline-warning btn-sm" type="submit">确认未发布并允许重试</button></form>{% endif %}
+    {% if report.status in ['pending', 'reviewing'] %}<button class="btn btn-outline-info" data-bs-toggle="modal" data-bs-target="#reportActionModal" data-action="request_info">要求补充资料</button>{% endif %}
+    {% if report.status in ['pending', 'need_more_info'] %}<button class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#reportActionModal" data-action="reject">驳回报告</button>{% endif %}
+    {% if report.status in ['approved', 'rejected'] %}
+    <form method="POST" action="{{ url_for('report_admin.report_action', report_id=report.id) }}"><input type="hidden" name="csrf" value="{{ report_csrf }}"><input type="hidden" name="action" value="archive"><button class="btn btn-outline-secondary" type="submit">归档</button></form>
+    {% elif report.status == 'archived' %}
+    <form method="POST" action="{{ url_for('report_admin.report_action', report_id=report.id) }}"><input type="hidden" name="csrf" value="{{ report_csrf }}"><input type="hidden" name="action" value="restore"><button class="btn btn-outline-secondary" type="submit">恢复待审核</button></form>
+    {% endif %}
+    {% if report.status == 'purged' %}<div class="alert alert-dark w-100 mb-0">此报告内容已永久清理，不能恢复。审核日志、积分记录和频道发布记录仍保留。</div>{% elif report.status == 'deleted' %}<form method="POST" action="{{ url_for('report_admin.report_action', report_id=report.id) }}"><input type="hidden" name="csrf" value="{{ report_csrf }}"><input type="hidden" name="action" value="restore_trash"><button class="btn btn-success" type="submit">从回收站恢复</button></form><form method="POST" action="{{ url_for('report_admin.report_action', report_id=report.id) }}" class="d-flex gap-2 align-items-center" onsubmit="return confirm('永久删除将删除报告内容、附件和所有已记录的频道消息，且不可恢复。请输入报告编号确认。');"><input type="hidden" name="csrf" value="{{ report_csrf }}"><input type="hidden" name="action" value="permanent_delete"><input class="form-control form-control-sm" style="width:120px" name="permanent_delete_confirm" placeholder="输入 #{{ report.id }}" inputmode="numeric" required><button class="btn btn-danger" type="submit">永久删除并删频道消息</button></form>{% else %}<form method="POST" action="{{ url_for('report_admin.report_action', report_id=report.id) }}" onsubmit="return confirm('确认将报告 #{{ report.id }} 移入回收站？此操作不会删除频道消息、积分记录、版本链或审核日志。');"><input type="hidden" name="csrf" value="{{ report_csrf }}"><input type="hidden" name="action" value="trash"><button class="btn btn-outline-danger" type="submit"><i class="fa-solid fa-trash-can me-1"></i>移入回收站</button></form>{% endif %}
+  </div>
+</div>
+
+<div class="card mb-4"><div class="card-header d-flex justify-content-between align-items-center"><span class="rd-section-title">问答内容</span><span class="small text-muted">{{ answers|length }} 个问题</span></div><div class="card-body"><div class="row g-3">
+{% for item in answers %}<div class="col-12 col-lg-6"><div class="rd-answer"><div class="question">{{ item.question }}</div><div class="answer">{{ item.answer or '未填写' }}</div></div></div>{% else %}<div class="text-muted">没有问答内容。</div>{% endfor %}
+</div>
+</div></div>
+
+{% if has_photo %}<div class="card mb-4"><div class="card-header">附件照片</div><div class="card-body"><img src="{{ url_for('report_admin.report_photo', report_id=report.id) }}" alt="报告照片" class="img-fluid rounded"></div></div>{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-7"><div class="card mb-4"><div class="card-header">审核时间线</div><div class="card-body">
+    {% for item in review_logs %}<div class="border-start border-2 ps-3 mb-3"><div class="fw-semibold">{{ item.action }}{% if item.from_status or item.to_status %}：{{ item.from_status or '—' }} → {{ item.to_status or '—' }}{% endif %}</div><div class="small text-muted">{{ item.created_at }} · {{ item.operator_name or '系统' }}</div>{% if item.reason_text %}<div class="small mt-1">{{ item.reason_text }}</div>{% endif %}{% if item.comment %}<div class="small mt-1">{{ item.comment }}</div>{% endif %}</div>{% else %}<div class="text-muted">暂无后台操作记录。</div>{% endfor %}
+  </div></div></div>
+  <div class="col-lg-5"><div class="card mb-4"><div class="card-header">内部备注</div><div class="card-body">
+    <form method="POST" action="{{ url_for('report_admin.report_action', report_id=report.id) }}" class="mb-3"><input type="hidden" name="csrf" value="{{ report_csrf }}"><input type="hidden" name="action" value="add_note"><textarea class="form-control mb-2" name="comment" rows="3" maxlength="4000" placeholder="仅管理员可见"></textarea><button class="btn btn-sm btn-primary" type="submit">添加备注</button></form>
+    {% for note in internal_notes %}<div class="border rounded p-2 mb-2"><div>{{ note.content }}</div><div class="small text-muted mt-1">{{ note.admin_name or '管理员' }} · {{ note.created_at }}</div></div>{% else %}<div class="text-muted small">暂无内部备注。</div>{% endfor %}
+  </div></div></div>
+</div>
+
+<div class="modal fade" id="reportActionModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog"><div class="modal-content"><form method="POST" action="{{ url_for('report_admin.report_action', report_id=report.id) }}"><div class="modal-header"><h5 class="modal-title">处理报告</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="hidden" name="csrf" value="{{ report_csrf }}"><input type="hidden" name="action" id="modalAction"><label class="form-label">原因</label><select class="form-select mb-3" name="reason_code"><option value="missing_info">信息不完整</option><option value="unclear_image">图片不清晰</option><option value="duplicate">重复报告</option><option value="invalid_content">内容不符合要求</option><option value="other">其他</option></select><label class="form-label">说明</label><textarea class="form-control" name="reason_text" rows="4" maxlength="2000" placeholder="填写处理说明"></textarea></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button><button type="submit" class="btn btn-primary">确认处理</button></div></form></div></div></div>
+<script>
+document.getElementById('reportActionModal').addEventListener('show.bs.modal', function (event) { document.getElementById('modalAction').value = event.relatedTarget.getAttribute('data-action'); });
+document.addEventListener('keydown', function(event) {
+  if (event.target.matches('input,textarea,select,[contenteditable="true"]')) return;
+  var key = event.key.toLowerCase();
+  if (key === 'm') { var assign = document.querySelector('input[name="action"][value="assign"]'); if (assign) assign.closest('form').submit(); }
+  if (key === 'i') { var info = document.querySelector('[data-action="request_info"]'); if (info) info.click(); }
+  if (key === 'r') { var reject = document.querySelector('[data-action="reject"]'); if (reject) reject.click(); }
+  if (key === 'escape') { var modal = document.getElementById('reportActionModal'); if (modal && window.bootstrap) bootstrap.Modal.getInstance(modal)?.hide(); }
+});
+</script>
+</div>
+{% endblock %}

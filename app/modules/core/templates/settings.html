@@ -1,0 +1,1052 @@
+{% extends "base.html" %}
+{% from "components.html" import toast_notification, loading_spinner, feature_description %}
+{% block content %}
+{% include 'partials/rich_text_formats.html' %}
+{{ toast_notification() }}
+{{ loading_spinner() }}
+
+<style>
+    .btn-row { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; flex-wrap: wrap; }
+    .btn-row .form-control { flex: 1; min-width: 150px; }
+    #editor { 
+        white-space: pre-wrap; 
+        overflow-wrap: break-word;
+        min-height: 200px;
+        max-height: 400px;
+        overflow-y: auto;
+        line-height: 1.8;
+        font-size: 0.8rem;
+        font-family: 'Courier New', Consolas, monospace;
+        tab-size: 2;
+        background: var(--bg-secondary);
+        color: var(--text-primary);
+        border: 1px solid var(--border-color);
+    }
+    
+    @media (min-width: 768px) {
+        #editor {
+            font-size: 0.9rem;
+        }
+    }
+    
+    #editor a {
+        color: #a855f7;
+        text-decoration: underline;
+    }
+    .section-title { 
+        font-size: 0.75rem; 
+        font-weight: 700; 
+        color: var(--text-muted); 
+        text-transform: uppercase; 
+        margin-bottom: 0.5rem; 
+    }
+    
+    @media (min-width: 768px) {
+        .section-title {
+            font-size: 0.8rem;
+        }
+    }
+    
+    .config-card {
+        border-radius: 12px;
+        border: 1px solid var(--border-color);
+        background: var(--bg-card);
+        transition: all 0.3s ease;
+    }
+    
+    @media (min-width: 768px) {
+        .config-card {
+            border-radius: 10px;
+        }
+    }
+    
+    .config-card:hover {
+        border-color: rgba(59, 130, 246, 0.35);
+        box-shadow: var(--hover-shadow);
+    }
+    
+    .config-section {
+        background: var(--bg-secondary);
+        border-radius: 10px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        border: 1px solid var(--border-color);
+        transition: all 0.3s ease;
+    }
+    
+    @media (min-width: 768px) {
+        .config-section {
+            border-radius: 12px;
+            padding: 1.25rem;
+        }
+    }
+    
+    .config-section:hover {
+        border-color: rgba(6, 182, 212, 0.5);
+        box-shadow: 0 5px 15px rgba(6, 182, 212, 0.15);
+    }
+    
+    .editor-toolbar {
+        background: var(--bg-secondary);
+        border-bottom: 1px solid var(--border-color);
+        padding: 0.75rem;
+        border-radius: 10px 10px 0 0;
+    }
+    
+    @media (min-width: 768px) {
+        .editor-toolbar {
+            padding: 1rem;
+        }
+    }
+    
+    .editor-content {
+        border-radius: 0 0 10px 10px;
+        min-height: 250px;
+        padding: 1rem;
+        background: var(--bg-secondary);
+    }
+    
+    @media (min-width: 768px) {
+        .editor-content {
+            padding: 1.25rem;
+        }
+    }
+    
+    .form-switch .form-check-input {
+        width: 2.5em;
+        height: 1.25em;
+        cursor: pointer;
+    }
+    
+    @media (min-width: 768px) {
+        .form-switch .form-check-input {
+            width: 3em;
+            height: 1.5em;
+        }
+    }
+    
+    .template-selector {
+        border-radius: 8px;
+        border: 1px solid var(--border-color);
+        padding: 0.5rem 0.75rem;
+        font-weight: 600;
+        background: var(--bg-secondary);
+        color: var(--text-primary);
+        font-size: 0.85rem;
+    }
+    
+    @media (min-width: 768px) {
+        .template-selector {
+            border-radius: 10px;
+            padding: 0.6rem 1rem;
+            font-size: 0.85rem;
+        }
+    }
+    
+    .btn-toolbar-action {
+        border: 1px solid var(--border-color);
+        background: var(--bg-card);
+        color: var(--text-secondary);
+        padding: 0.4rem 0.6rem;
+        border-radius: 6px;
+        transition: all 0.3s ease;
+        font-size: 0.85rem;
+    }
+    
+    @media (min-width: 768px) {
+        .btn-toolbar-action {
+            padding: 0.5rem 0.8rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+        }
+    }
+    
+    .btn-toolbar-action:hover {
+        background: var(--accent);
+        color: white;
+        border-color: transparent;
+    }
+    
+    .badge-variable {
+        cursor: pointer;
+        transition: all 0.3s ease;
+        padding: 0.4rem 0.75rem;
+        font-weight: 600;
+        font-size: 0.75rem;
+    }
+    
+    @media (min-width: 768px) {
+        .badge-variable {
+            padding: 0.4rem 0.8rem;
+            font-size: 0.8rem;
+        }
+    }
+    
+    .badge-variable:hover {
+        box-shadow: var(--hover-shadow);
+    }
+    
+    .cmd-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+    }
+
+    .card-header {
+        background: var(--bg-card) !important;
+        color: var(--text-primary);
+        border-bottom: 1px solid var(--border-color);
+    }
+    
+    .config-section label {
+        color: var(--text-secondary);
+    }
+    
+    .config-section .form-text {
+        color: var(--text-muted);
+    }
+    
+    /* Custom buttons row-grouped styles */
+    .button-row-container {
+        background: var(--bg-secondary);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+        border: 1px solid var(--border-color);
+    }
+    
+    .button-row-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+    }
+    
+    .button-row-title {
+        font-weight: 600;
+        color: #495057;
+        font-size: 0.9rem;
+    }
+    
+    .button-buttons-display {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 8px;
+    }
+    
+    .button-badge {
+        display: inline-flex;
+        align-items: center;
+        background: var(--bg-secondary);
+        color: var(--text-primary);
+        border: 1px solid var(--border-color);
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-size: 0.875rem;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+    
+    .button-badge:hover {
+        background: var(--bg-card-hover);
+    }
+    
+    .button-badge .btn-close {
+        margin-left: 8px;
+        font-size: 0.7rem;
+        opacity: 0.7;
+    }
+    
+    .button-badge .btn-close:hover {
+        opacity: 1;
+    }
+    
+    .add-button-to-row {
+        font-size: 0.875rem;
+        padding: 6px 12px;
+    }
+    
+    .add-row-button {
+        border: 2px dashed #6c757d;
+        background: transparent;
+        color: #6c757d;
+        padding: 12px;
+        border-radius: 8px;
+        width: 100%;
+        transition: all 0.3s;
+    }
+    
+    .add-row-button:hover {
+        border-color: #0d6efd;
+        color: #0d6efd;
+        background: var(--bg-secondary);
+    }
+</style>
+
+<div class="page-header">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-sliders me-2"></i>功能配置</h4>
+            <p class="mb-0 opacity-75" style="font-size: 0.85rem;">配置打卡、查询、自动回复等核心功能参数</p>
+        </div>
+        <button class="btn btn-light fw-bold px-3 py-2" onclick="saveSettings()">
+            <i class="fa-solid fa-save me-2"></i>保存配置
+        </button>
+    </div>
+</div>
+
+{% call feature_description('settings') %}
+<ul>
+    <li><strong>打卡</strong>：配置打卡触发指令、提示消息和回复删除时长。</li>
+    <li><strong>积分查询</strong>：配置 <code>/points</code> 等指令的格式和返回样式。</li>
+    <li><strong>消息模板</strong>：编辑打卡成功、积分不足等场景的回复文案，支持变量占位符。</li>
+    <li><strong>认证系统</strong>：控制哪些功能仅限已认证用户使用。</li>
+</ul>
+{% endcall %}
+
+<div class="row">
+    <!-- 左侧：参数配置 -->
+    <div class="col-lg-4 mb-4">
+        <div class="config-card card h-100">
+            <div class="card-header bg-white fw-bold py-3 border-0">
+                <i class="fa-solid fa-gear me-2 text-primary"></i>交互参数
+            </div>
+            <div class="card-body">
+                
+                <!-- 1. 打卡模块 -->
+                <div class="config-section">
+                    <div class="section-title text-primary"><i class="fa-solid fa-check-circle me-1"></i> 打卡设置 <small class="text-muted fw-normal">（仅限认证用户，仅记录出勤）</small></div>
+                    
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="checkin_open" {{ 'checked' if conf.checkin_open }}>
+                        <label class="fw-bold">开启打卡功能</label>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="small text-muted fw-bold">触发指令 (逗号分隔)</label>
+                        <input id="checkin_cmd" class="form-control" value="{{ conf.checkin_cmd }}" placeholder="打卡, 上班">
+                    </div>
+                    
+                    <div class="mb-0">
+                        <label class="small text-muted fw-bold">回复自动删除 (秒)</label>
+                        <input type="number" id="checkin_del_time" class="form-control" value="{{ conf.checkin_del_time }}">
+                        <div class="form-text" style="font-size: 11px;">"打卡成功"提示多久消失。</div>
+                    </div>
+                </div>
+
+                <!-- 1b. 积分签到模块 -->
+                <div class="config-section">
+                    <div class="section-title text-success"><i class="fa-solid fa-star me-1"></i> 积分签到 <small class="text-muted fw-normal">（所有成员，每日获得积分）</small></div>
+
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="signin_open" {{ 'checked' if conf.get('signin_open') }}>
+                        <label class="fw-bold">开启积分签到</label>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="small text-muted fw-bold">触发指令 (逗号分隔)</label>
+                        <input id="signin_cmd" class="form-control" value="{{ conf.get('signin_cmd', '签到') }}" placeholder="签到">
+                    </div>
+
+                    <div class="mb-0">
+                        <label class="small text-muted fw-bold">回复自动删除 (秒)</label>
+                        <input type="number" id="signin_del_time" class="form-control" value="{{ conf.get('signin_del_time', 30) }}">
+                        <div class="form-text" style="font-size: 11px;">签到提示多久消失。0 = 不删除。</div>
+                    </div>
+                </div>
+                
+                <!-- 2. 查询模块 -->
+                <div class="config-section">
+                    <div class="section-title text-info"><i class="fa-solid fa-search me-1"></i> 查询设置</div>
+                    
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="query_open" {{ 'checked' if conf.query_open }}>
+                        <label class="fw-bold">开启普通查询</label>
+                    </div>
+                    <div class="mb-3">
+                        <label class="small text-muted fw-bold">普通查询指令</label>
+                        <input id="query_cmd" class="form-control" value="{{ conf.query_cmd }}" placeholder="查询">
+                    </div>
+
+                    <hr class="my-3 text-muted">
+
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="query_filter_open" {{ 'checked' if conf.query_filter_open }}>
+                        <label class="fw-bold">开启关键词筛选</label>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-text small text-muted">支持 "指令+关键词" 或 "直接搜关键词"</div>
+                    </div>
+
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="small text-muted fw-bold">每页行数</label>
+                            <input type="number" id="page_size" class="form-control" value="{{ conf.page_size }}">
+                        </div>
+                        <div class="col-6">
+                            <label class="small text-muted fw-bold text-danger">列表删除(秒)</label>
+                            <input type="number" id="query_del_time" class="form-control" value="{{ conf.query_del_time }}">
+                        </div>
+                    </div>
+                    <div class="form-text" style="font-size: 11px;">查询结果列表多久消失。</div>
+                </div>
+
+                <!-- 3. 模块开关 -->
+                <div class="config-section">
+                    <div class="section-title text-warning"><i class="fa-solid fa-toggle-on me-1"></i> 模块开关</div>
+                    
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="auto_reply_open" {{ 'checked' if conf.get('auto_reply_open', True) }}>
+                        <label class="fw-bold">自动回复模块</label>
+                    </div>
+                    
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="scheduled_msg_open" {{ 'checked' if conf.get('scheduled_msg_open', True) }}>
+                        <label class="fw-bold">定时消息模块</label>
+                    </div>
+                    <div class="form-text mt-2" style="font-size: 11px;">本群自己的功能总开关，由本群单独控制。从其他群同步过来的规则会跟随源群的开启和停止，但不会改动这里的总开关；总开关关闭时，即使跟随规则是启用状态也不会生效。</div>
+                </div>
+
+                <!-- 4. 其他设置 -->
+                <div class="config-section">
+                    <div class="section-title"><i class="fa-solid fa-cog me-1"></i> 其他</div>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <label class="small text-muted fw-bold">自动点赞 (认证用户)</label>
+                        <div class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" id="auto_like" {{ 'checked' if conf.auto_like }}>
+                        </div>
+                    </div>
+                    <label class="small text-muted fw-bold">点赞表情</label>
+                    <input id="like_emoji" class="form-control mb-2" value="{{ conf.like_emoji }}" placeholder="❤" maxlength="16" autocomplete="off">
+                    <div class="small text-muted mb-2">
+                        只能使用 Telegram 官方支持的「消息回应」表情（例如 👍❤🔥🎉）。
+                        任意图标、贴纸或自定义 emoji 无法点赞。点击下方快捷选择：
+                    </div>
+                    <div class="d-flex flex-wrap gap-1 mb-3" id="like_emoji_picker" style="max-height: 7.5rem; overflow-y: auto;">
+                        {% for em in reaction_emojis %}
+                        <button type="button" class="btn btn-sm btn-outline-secondary like-emoji-btn px-2 py-1" data-emoji="{{ em }}" title="{{ em }}">{{ em }}</button>
+                        {% endfor %}
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="small text-muted fw-bold">自动成员标签 (认证用户昵称后)</label>
+                        <div class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" id="auto_member_tag" {{ 'checked' if conf.get('auto_member_tag', True) }}>
+                        </div>
+                    </div>
+                    <input id="default_member_tag" class="form-control mb-2" value="{{ conf.get('default_member_tag', '认证') }}" placeholder="认证" maxlength="16" autocomplete="off">
+                    <div class="small text-muted mb-3">
+                        开启后，认证用户发言时机器人会用 Telegram <code>setChatMemberTag</code> 在其<strong>昵称后面</strong>显示标签（如图中的「官方认证」「少妇」）。
+                        默认标签用于未单独设置标签的用户；单用户可在「认证用户」里覆盖。最多 16 字，不能含 emoji。
+                        机器人需有群管理权限 <code>can_manage_tags</code>。
+                    </div>
+                    
+                    <div class="form-check form-switch mb-1">
+                        <input class="form-check-input" type="checkbox" id="auto_mute_expired" {{ 'checked' if conf.get('auto_mute_expired', True) }}>
+                        <label class="small text-danger fw-bold">过期自动禁言</label>
+                    </div>
+                    <div class="small text-muted mb-3">开启后，认证用户到期会自动禁言；关闭则只标记过期，不再自动禁言。管理员仍不会被这条规则禁言。</div>
+
+                    <div class="form-check form-switch mb-1">
+                        <input class="form-check-input" type="checkbox" id="warn_auto_punish" {{ 'checked' if conf.get('warn_auto_punish') }} onchange="toggleWarnPunishFields()">
+                        <label class="small text-danger fw-bold">警告累计后自动处罚</label>
+                    </div>
+                    <div class="small text-muted mb-2">默认关闭，只记警告次数。开启并设置次数后，<code>/warn</code> 和关键词警告达到次数会自动处罚。管理员可用 <code>/unwarn</code> 清零。</div>
+                    <div id="warn_punish_fields" class="mb-3" style="{{ '' if conf.get('warn_auto_punish') else 'display:none;' }}">
+                        <div class="row g-2">
+                            <div class="col-4">
+                                <label class="small text-muted">警告几次后处罚</label>
+                                <input type="number" min="1" class="form-control form-control-sm" id="warn_threshold" value="{{ conf.get('warn_threshold', 3) }}">
+                            </div>
+                            <div class="col-4">
+                                <label class="small text-muted">处罚方式</label>
+                                <select class="form-control form-control-sm" id="warn_action" onchange="toggleWarnMuteMinutes()">
+                                    <option value="mute" {{ 'selected' if conf.get('warn_action', 'mute') == 'mute' }}>禁言</option>
+                                    <option value="kick" {{ 'selected' if conf.get('warn_action') == 'kick' }}>踢出</option>
+                                    <option value="ban" {{ 'selected' if conf.get('warn_action') == 'ban' }}>封禁</option>
+                                </select>
+                            </div>
+                            <div class="col-4" id="warn_mute_minutes_wrap" style="{{ '' if conf.get('warn_action', 'mute') == 'mute' else 'display:none;' }}">
+                                <label class="small text-muted">禁言时长（分钟）</label>
+                                <input type="number" min="1" class="form-control form-control-sm" id="warn_mute_minutes" value="{{ conf.get('warn_mute_minutes', 60) }}">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <label class="small text-muted fw-bold text-success">推送频道 ID</label>
+                    <input id="push_channel_id" class="form-control mb-3" value="{{ conf.push_channel_id or '' }}" placeholder="-100xxxxxxx">
+
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="auto_push_on_add" {{ 'checked' if conf.auto_push_on_add }}>
+                        <label class="small text-muted fw-bold">添加认证用户时自动推送</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧：文案与按钮 -->
+    <div class="col-lg-8 mb-4">
+        <!-- 文案编辑器 -->
+        <div class="config-card card mb-4">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3 border-0">
+                <span class="fw-bold"><i class="fa-solid fa-pen-to-square me-2 text-primary"></i>文案与模板</span>
+                <select class="template-selector form-select w-auto" id="msgSelector" onchange="loadMsg()">
+                    <option value="template">👤 列表单行模板</option>
+                    <option value="msg_query_header">📝 普通查询抬头</option>
+                    <option value="msg_filter_header">🔍 筛选查询抬头</option>
+                    <option value="msg_expired_ban">⛔️ 过期禁言提示</option>
+                    <option value="push_template">📢 频道推送模板</option>
+                    <option value="msg_checkin_success">✅ 打卡成功消息</option>
+                    <option value="msg_not_registered">⚠️ 未认证提示</option>
+                    <option value="msg_repeat_checkin">🔄 重复打卡提示</option>
+                    <option value="msg_signin_success">🎉 积分签到成功</option>
+                    <option value="msg_repeat_signin">🔄 重复签到提示</option>
+                </select>
+            </div>
+            <div class="card-body p-0">
+                <!-- 工具栏 -->
+                <div class="editor-toolbar d-flex flex-wrap gap-2 align-items-center">
+                    <div class="btn-group rounded shadow-sm">
+                        <button class="btn-toolbar-action" onclick="cmd('bold')" title="加粗"><i class="fa-solid fa-bold"></i></button>
+                        <button class="btn-toolbar-action" onclick="cmd('italic')" title="斜体"><i class="fa-solid fa-italic"></i></button>
+                        <button class="btn-toolbar-action" onclick="cmd('underline')" title="下划线"><i class="fa-solid fa-underline"></i></button>
+                        <button class="btn-toolbar-action" onclick="cmd('strikethrough')" title="删除线"><i class="fa-solid fa-strikethrough"></i></button>
+                    </div>
+                    <div class="btn-group rounded shadow-sm">
+                         <button class="btn-toolbar-action" onclick="cmd('insertUnorderedList')" title="列表"><i class="fa-solid fa-list-ul"></i></button>
+                         <button class="btn-toolbar-action" onclick="link()" title="添加链接"><i class="fa-solid fa-link"></i></button>
+                         <button class="btn-toolbar-action" onclick="cmd('unlink')" title="断开链接"><i class="fa-solid fa-unlink"></i></button>
+                         <button class="btn-toolbar-action" onclick="cmd('removeFormat')" title="清除格式"><i class="fa-solid fa-eraser"></i></button>
+                    </div>
+                    <div class="btn-group rounded shadow-sm">
+                        <button class="btn-toolbar-action" onclick="wrapTelegramFormat('code')" title="点击复制"><i class="fa-solid fa-copy"></i></button>
+                        <button class="btn-toolbar-action" onclick="wrapTelegramFormat('pre')" title="代码块"><i class="fa-solid fa-code"></i></button>
+                        <button class="btn-toolbar-action" onclick="wrapTelegramFormat('tg-spoiler')" title="剧透"><i class="fa-solid fa-eye-slash"></i></button>
+                        <button class="btn-toolbar-action" onclick="wrapTelegramFormat('blockquote')" title="引用"><i class="fa-solid fa-quote-left"></i></button>
+                    </div>
+                    <div class="vr mx-1"></div>
+                    <span class="badge-variable badge bg-light text-dark border" onmousedown="insert('{onlineEmoji}', event)">🟢表情</span>
+                    <span class="badge-variable badge bg-info text-white border" onmousedown="insert('{序号}', event)">#️⃣序号</span>
+                    <span class="badge-variable badge bg-dark text-white border" onmousedown="insert('{成员标签}', event)" title="认证用户自定义成员标签">🏷️成员标签</span>
+                    {% for f in fields %}
+                    <span class="badge-variable badge bg-primary text-white border" onmousedown="insert({{ ('{' ~ f.label ~ '}')|tojson|forceescape }}, event)">{{ f.label }}</span>
+                    {% endfor %}
+                    <span class="badge-variable badge bg-warning text-dark border" onmousedown="insert('{tg_id}', event)">TG_ID</span>
+                    <span class="badge-variable badge bg-success text-white border" onmousedown="insert('{积分}', event)" title="本次签到获得积分">+积分</span>
+                    <span class="badge-variable badge bg-success text-white border" onmousedown="insert('{余额}', event)" title="签到后总余额">余额</span>
+                    <span class="badge-variable badge bg-danger text-white border report-link-placeholder d-none" onmousedown="insert('{写报告链接}', event)" title="填写报告的 Bot 深链接">✏️写报告</span>
+                    <span class="badge-variable badge bg-secondary text-white border report-link-placeholder d-none" onmousedown="insert('{查报告链接}', event)" title="查看历史报告的 Bot 深链接">📋查报告</span>
+                </div>
+                
+                <div id="editor" class="editor-content form-control" contenteditable="true" style="border-radius: 0 0 10px 10px; min-height: 300px; padding: 1.5rem; background: var(--bg-card); font-family: 'Courier New', Consolas, monospace; line-height: 1.8; font-size: 14px; tab-size: 2;"></div>
+                
+                <div class="p-3 border-top bg-light text-end">
+                    <button class="btn btn-secondary" onclick="saveTmp()">
+                        <i class="fa-solid fa-bookmark me-2"></i>暂存当前文案
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 自定义按钮 -->
+        <div class="config-card card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3 border-0">
+                <span class="fw-bold"><i class="fa-solid fa-square-plus me-2 text-primary"></i>自定义按钮 (列表底部)</span>
+            </div>
+            <div class="card-body">
+                <div id="btnContainer"></div>
+                <button type="button" class="btn add-row-button" onclick="addBtnNewRow()">
+                    <i class="fa-solid fa-plus me-2"></i>新增一行按钮
+                </button>
+                <textarea id="custom_buttons" class="form-control d-none">{{ conf.custom_buttons }}</textarea>
+            </div>
+        </div>
+
+        <!-- 群管理机器人命令 -->
+        <div class="config-card card">
+            <div class="card-header bg-white py-3 border-0">
+                <span class="fw-bold"><i class="fa-solid fa-robot me-2 text-primary"></i>群管理机器人命令</span>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info mb-3">
+                    <i class="fa-solid fa-info-circle me-2"></i>
+                    <strong>注意：</strong>以下命令仅限群组管理员使用，需要回复目标用户的消息。
+                </div>
+                
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="card cmd-card" style="border-left: 3px solid #ef4444;">
+                            <div class="card-body">
+                                <h6 class="fw-bold mb-2"><i class="fa-solid fa-user-slash me-2"></i>/kick</h6>
+                                <p class="small mb-1"><strong>功能：</strong>踢出群成员（可重新加入）</p>
+                                <p class="small text-muted mb-0"><strong>用法：</strong>回复用户消息后发送 /kick</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="card cmd-card" style="border-left: 3px solid #f59e0b;">
+                            <div class="card-body">
+                                <h6 class="fw-bold mb-2"><i class="fa-solid fa-ban me-2"></i>/ban</h6>
+                                <p class="small mb-1"><strong>功能：</strong>永久封禁群成员</p>
+                                <p class="small text-muted mb-0"><strong>用法：</strong>回复用户消息后发送 /ban</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="card cmd-card" style="border-left: 3px solid #22c55e;">
+                            <div class="card-body">
+                                <h6 class="fw-bold mb-2"><i class="fa-solid fa-check-circle me-2"></i>/unban</h6>
+                                <p class="small mb-1"><strong>功能：</strong>解除用户封禁</p>
+                                <p class="small text-muted mb-0"><strong>用法：</strong>回复用户消息后发送 /unban</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="card cmd-card" style="border-left: 3px solid #3b82f6;">
+                            <div class="card-body">
+                                <h6 class="fw-bold mb-2"><i class="fa-solid fa-comment-slash me-2"></i>/mute [分钟]</h6>
+                                <p class="small mb-1"><strong>功能：</strong>禁言用户指定时间（默认60分钟）</p>
+                                <p class="small text-muted mb-0"><strong>用法：</strong>回复用户消息后发送 /mute 30</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="card cmd-card" style="border-left: 3px solid #06b6d4;">
+                            <div class="card-body">
+                                <h6 class="fw-bold mb-2"><i class="fa-solid fa-volume-up me-2"></i>/unmute</h6>
+                                <p class="small mb-1"><strong>功能：</strong>解除用户禁言</p>
+                                <p class="small text-muted mb-0"><strong>用法：</strong>回复用户消息后发送 /unmute</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="card cmd-card" style="border-left: 3px solid #f97316;">
+                            <div class="card-body">
+                                <h6 class="fw-bold mb-2"><i class="fa-solid fa-thumbtack me-2"></i>/pin</h6>
+                                <p class="small mb-1"><strong>功能：</strong>置顶消息</p>
+                                <p class="small text-muted mb-0"><strong>用法：</strong>回复消息后发送 /pin</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="card cmd-card" style="border-left: 3px solid #ec4899;">
+                            <div class="card-body">
+                                <h6 class="fw-bold mb-2"><i class="fa-solid fa-times me-2"></i>/unpin</h6>
+                                <p class="small mb-1"><strong>功能：</strong>取消置顶（不回复消息则取消所有置顶）</p>
+                                <p class="small text-muted mb-0"><strong>用法：</strong>回复消息后发送 /unpin 或直接 /unpin</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="card cmd-card" style="border-left: 3px solid #eab308;">
+                            <div class="card-body">
+                                <h6 class="fw-bold mb-2"><i class="fa-solid fa-exclamation-triangle me-2"></i>/warn [原因]</h6>
+                                <p class="small mb-1"><strong>功能：</strong>警告用户（可按上方规则累计处罚）</p>
+                                <p class="small text-muted mb-0"><strong>用法：</strong>回复用户消息后发送 /warn 违反群规；/unwarn 可清零次数</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="card cmd-card" style="border-left: 3px solid #10b981;">
+                            <div class="card-body">
+                                <h6 class="fw-bold mb-2"><i class="fa-solid fa-id-card me-2"></i>/userinfo</h6>
+                                <p class="small mb-1"><strong>功能：</strong>查看用户详细信息（支持转发消息）</p>
+                                <p class="small text-muted mb-0"><strong>用法：</strong>回复或转发用户消息后发送 /userinfo</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Button Edit Modal for Custom Buttons -->
+<div class="modal fade" id="btnEditModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="btnEditModalTitle">编辑按钮</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="edit_btn_row">
+                <input type="hidden" id="edit_btn_index">
+                <div class="mb-3">
+                    <label class="form-label fw-bold">按钮文字</label>
+                    <input type="text" class="form-control" id="btn_text" placeholder="例如：访问官网" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">按钮颜色</label>
+                    <select class="form-select" id="btn_style">
+                        <option value="">默认</option>
+                        <option value="primary">蓝色</option>
+                        <option value="danger">红色</option>
+                        <option value="success">绿色</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">链接地址</label>
+                    <input type="text" class="form-control" id="btn_url" placeholder="https://example.com" required>
+                    <small class="text-muted">必须以 http://, https:// 开头</small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveBtnEdit()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let msgs = {
+        template: {{ conf.template|default('')|tojson }},
+        push_template: {{ conf.push_template|default('')|tojson }},
+        msg_checkin_success: {{ conf.msg_checkin_success|default('')|tojson }},
+        msg_not_registered: {{ conf.msg_not_registered|default('')|tojson }},
+        msg_repeat_checkin: {{ conf.msg_repeat_checkin|default('')|tojson }},
+        msg_query_header: {{ conf.msg_query_header|default('')|tojson }},
+        msg_filter_header: {{ conf.msg_filter_header|default('')|tojson }},
+        msg_expired_ban: {{ conf.msg_expired_ban|default('')|tojson }},
+        msg_signin_success: {{ conf.get('msg_signin_success', '🎉 <b>签到成功！获得 {积分} 积分，当前余额：{余额}</b>')|tojson }},
+        msg_repeat_signin: {{ conf.get('msg_repeat_signin', '🔄 <b>今日已签到，当前余额：{余额}</b>')|tojson }}
+    };
+    
+    const currentGroupId = {{ group.id }};
+    let btnData = [];
+    let btnEditModal;
+    
+    try { 
+        const rawData = JSON.parse(document.getElementById('custom_buttons').value || '[]');
+        // Convert old format to new format with row and order
+        btnData = rawData.map((btn, idx) => {
+            if (btn.row === undefined) {
+                // Old format, assign row 0 and sequential order
+                return { text: btn.text || '', url: btn.url || '', style: btn.style || '', row: 0, order: idx };
+            }
+            return btn;
+        });
+    } catch(e) { console.error('Error parsing custom buttons:', e); }
+
+    document.addEventListener('DOMContentLoaded', () => { 
+        loadMsg(); 
+        renderBtns(); 
+        btnEditModal = new bootstrap.Modal(document.getElementById('btnEditModal'));
+    });
+
+    function renderBtns() {
+        const con = document.getElementById('btnContainer');
+        
+        if (btnData.length === 0) {
+            con.innerHTML = '<div class="text-muted small text-center py-3">暂无按钮，点击"新增一行按钮"开始添加</div>';
+            return;
+        }
+        
+        // Group buttons by row
+        const buttonsByRow = {};
+        btnData.forEach(button => {
+            if (!buttonsByRow[button.row]) {
+                buttonsByRow[button.row] = [];
+            }
+            buttonsByRow[button.row].push(button);
+        });
+        
+        // Sort buttons within each row by order
+        Object.keys(buttonsByRow).forEach(row => {
+            buttonsByRow[row].sort((a, b) => a.order - b.order);
+        });
+        
+        // Get sorted row indices
+        const rows = Object.keys(buttonsByRow).map(r => parseInt(r)).sort((a, b) => a - b);
+        
+        con.innerHTML = rows.map((rowIndex, displayIndex) => {
+            const buttonsHtml = buttonsByRow[rowIndex].map((btn, btnIdx) => {
+                return `
+                    <span class="button-badge" onclick="editBtn(${rowIndex}, ${btnIdx})">
+                        ${btn.text || '(未命名)'}
+                        <button type="button" class="btn-close btn-close-white" onclick="event.stopPropagation(); removeBtn(${rowIndex}, ${btnIdx})"></button>
+                    </span>
+                `;
+            }).join('');
+            
+            return `
+                <div class="button-row-container">
+                    <div class="button-row-header">
+                        <span class="button-row-title">第 ${displayIndex + 1} 行</span>
+                        <div class="d-flex gap-2 align-items-center">
+                            ${displayIndex > 0 ? `<button type="button" class="btn btn-sm btn-outline-secondary" onclick="moveBtnRowUp(${rowIndex})" title="上移"><i class="fa-solid fa-arrow-up"></i></button>` : ''}
+                            ${displayIndex < rows.length - 1 ? `<button type="button" class="btn btn-sm btn-outline-secondary" onclick="moveBtnRowDown(${rowIndex})" title="下移"><i class="fa-solid fa-arrow-down"></i></button>` : ''}
+                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteBtnRow(${rowIndex})" title="删除行"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>
+                    <div class="button-buttons-display">
+                        ${buttonsHtml}
+                        <button type="button" class="btn btn-sm btn-primary add-button-to-row" onclick="addBtnToRow(${rowIndex})" title="本行新增按钮" aria-label="本行新增按钮">
+                            <i class="fa-solid fa-plus"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+    
+    function addBtnNewRow() {
+        // Find the next available row index
+        const maxRow = btnData.length > 0 ? Math.max(...btnData.map(b => b.row)) : -1;
+        const newRow = maxRow + 1;
+        
+        // Open modal for new button in new row
+        addBtnToRow(newRow);
+    }
+    
+    function addBtnToRow(rowIndex) {
+        // Open modal to add new button to specific row
+        document.getElementById('btnEditModalTitle').textContent = `第 ${rowIndex + 1} 行新增按钮`;
+        document.getElementById('edit_btn_row').value = rowIndex;
+        document.getElementById('edit_btn_index').value = '-1'; // -1 means new button
+        document.getElementById('btn_text').value = '';
+        document.getElementById('btn_style').value = '';
+        document.getElementById('btn_url').value = '';
+        
+        btnEditModal.show();
+    }
+    
+    function editBtn(rowIndex, buttonIndex) {
+        // Get buttons in this row
+        const buttonsInRow = btnData.filter(b => b.row === rowIndex);
+        const button = buttonsInRow[buttonIndex];
+        
+        document.getElementById('btnEditModalTitle').textContent = `第 ${rowIndex + 1} 行第 ${buttonIndex + 1} 个按钮`;
+        document.getElementById('edit_btn_row').value = rowIndex;
+        document.getElementById('edit_btn_index').value = buttonIndex;
+        document.getElementById('btn_text').value = button.text || '';
+        document.getElementById('btn_style').value = button.style || '';
+        document.getElementById('btn_url').value = button.url || '';
+        
+        btnEditModal.show();
+    }
+    
+    function saveBtnEdit() {
+        const rowIndex = parseInt(document.getElementById('edit_btn_row').value);
+        const buttonIndex = parseInt(document.getElementById('edit_btn_index').value);
+        const text = document.getElementById('btn_text').value.trim();
+        const style = document.getElementById('btn_style').value;
+        const url = document.getElementById('btn_url').value.trim();
+        
+        // Validate
+        if (!text) {
+            alert('请输入按钮文字');
+            return;
+        }
+        if (!url) {
+            alert('请输入链接');
+            return;
+        }
+        if (!url.startsWith('http://') && !url.startsWith('https://')) {
+            alert('链接必须以 http:// 或 https:// 开头');
+            return;
+        }
+        
+        if (buttonIndex === -1) {
+            // Add new button to row
+            const buttonsInRow = btnData.filter(b => b.row === rowIndex);
+            const order = buttonsInRow.length;
+            btnData.push({ text, url, style, row: rowIndex, order });
+        } else {
+            // Edit existing button
+            const buttonsInRow = btnData.filter(b => b.row === rowIndex);
+            const actualButton = buttonsInRow[buttonIndex];
+            const actualIndex = btnData.indexOf(actualButton);
+            btnData[actualIndex] = { ...actualButton, text, url, style };
+        }
+        
+        renderBtns();
+        btnEditModal.hide();
+    }
+    
+    function removeBtn(rowIndex, buttonIndex) {
+        if (!confirm('确定要删除这个按钮吗？')) return;
+        
+        const buttonsInRow = btnData.filter(b => b.row === rowIndex);
+        const actualButton = buttonsInRow[buttonIndex];
+        const actualIndex = btnData.indexOf(actualButton);
+        
+        btnData.splice(actualIndex, 1);
+        
+        // Reorder buttons in this row
+        const remainingButtons = btnData.filter(b => b.row === rowIndex);
+        remainingButtons.forEach((btn, idx) => {
+            btn.order = idx;
+        });
+        
+        renderBtns();
+    }
+    
+    function deleteBtnRow(rowIndex) {
+        if (!confirm('确定要删除这一行的所有按钮吗？')) return;
+        
+        // Remove all buttons in this row
+        btnData = btnData.filter(b => b.row !== rowIndex);
+        
+        // Reindex rows
+        const uniqueRows = [...new Set(btnData.map(b => b.row))].sort((a, b) => a - b);
+        uniqueRows.forEach((oldRow, newRow) => {
+            btnData.forEach(btn => {
+                if (btn.row === oldRow) btn.row = newRow;
+            });
+        });
+        
+        renderBtns();
+    }
+    
+    function moveBtnRowUp(rowIndex) {
+        if (rowIndex === 0) return;
+        
+        // Swap row indices
+        btnData.forEach(btn => {
+            if (btn.row === rowIndex) btn.row = rowIndex - 1;
+            else if (btn.row === rowIndex - 1) btn.row = rowIndex;
+        });
+        
+        renderBtns();
+    }
+    
+    function moveBtnRowDown(rowIndex) {
+        const maxRow = Math.max(...btnData.map(b => b.row), -1);
+        if (rowIndex >= maxRow) return;
+        
+        // Swap row indices
+        btnData.forEach(btn => {
+            if (btn.row === rowIndex) btn.row = rowIndex + 1;
+            else if (btn.row === rowIndex + 1) btn.row = rowIndex;
+        });
+        
+        renderBtns();
+    }
+
+    function syncReportLinkPlaceholders() {
+        const selector = document.getElementById('msgSelector');
+        const show = selector && selector.value === 'push_template';
+        document.querySelectorAll('.report-link-placeholder').forEach(el => {
+            el.classList.toggle('d-none', !show);
+        });
+    }
+
+    function loadMsg() { 
+        if(!msgs.msg_filter_header) msgs.msg_filter_header = "🔍 <b>筛选结果：</b>\n";
+        const content = msgs[document.getElementById('msgSelector').value] || '';
+        document.getElementById('editor').innerHTML = templateToHtml(content); 
+        syncReportLinkPlaceholders();
+    }
+    
+    function saveTmp() { 
+        let content = document.getElementById('editor').innerHTML;
+        // Convert contenteditable HTML format back to template format with newlines
+        content = htmlToTemplate(content);
+        msgs[document.getElementById('msgSelector').value] = content;
+        const btn = document.querySelector('.btn-secondary');
+        btn.innerHTML = '已暂存'; setTimeout(() => btn.innerHTML = '暂存', 500);
+    }
+    
+    function cmd(c,v){ 
+        const editor = document.getElementById('editor');
+        editor.focus();
+        document.execCommand(c, false, v);
+    }
+    
+    function insert(text, e) {
+        e.preventDefault();
+        const editor = document.getElementById('editor');
+        editor.focus();
+        document.execCommand('insertText', false, text);
+    }
+    
+    function link(){ showRichLinkDialog(document.getElementById('editor')); }
+    
+    document.querySelectorAll('.like-emoji-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.getElementById('like_emoji').value = btn.dataset.emoji || btn.textContent.trim();
+        });
+    });
+
+    function toggleWarnPunishFields() {
+        const on = document.getElementById('warn_auto_punish').checked;
+        document.getElementById('warn_punish_fields').style.display = on ? '' : 'none';
+        toggleWarnMuteMinutes();
+    }
+    function toggleWarnMuteMinutes() {
+        const action = document.getElementById('warn_action').value;
+        document.getElementById('warn_mute_minutes_wrap').style.display = action === 'mute' ? '' : 'none';
+    }
+
+    function saveSettings() {
+        saveTmp(); 
+        const d = {
+            group_id: currentGroupId,
+            config: {
+                ...msgs,
+                checkin_open: document.getElementById('checkin_open').checked,
+                checkin_cmd: document.getElementById('checkin_cmd').value,
+                checkin_del_time: document.getElementById('checkin_del_time').value, // 打卡删除
+
+                signin_open: document.getElementById('signin_open').checked,
+                signin_cmd: document.getElementById('signin_cmd').value,
+                signin_del_time: document.getElementById('signin_del_time').value,
+                
+                query_open: document.getElementById('query_open').checked,
+                query_cmd: document.getElementById('query_cmd').value,
+                query_filter_open: document.getElementById('query_filter_open').checked,
+                query_del_time: document.getElementById('query_del_time').value, // 查询删除
+                
+                page_size: document.getElementById('page_size').value,
+                
+                auto_like: document.getElementById('auto_like').checked,
+                like_emoji: document.getElementById('like_emoji').value,
+                auto_member_tag: document.getElementById('auto_member_tag').checked,
+                default_member_tag: document.getElementById('default_member_tag').value,
+                auto_mute_expired: document.getElementById('auto_mute_expired').checked,
+                warn_auto_punish: document.getElementById('warn_auto_punish').checked,
+                warn_threshold: parseInt(document.getElementById('warn_threshold').value) || 3,
+                warn_action: document.getElementById('warn_action').value || 'mute',
+                warn_mute_minutes: parseInt(document.getElementById('warn_mute_minutes').value) || 60,
+                
+                auto_reply_open: document.getElementById('auto_reply_open').checked,
+                scheduled_msg_open: document.getElementById('scheduled_msg_open').checked,
+
+                push_channel_id: document.getElementById('push_channel_id').value,
+                auto_push_on_add: document.getElementById('auto_push_on_add').checked,
+                custom_buttons: JSON.stringify(btnData.filter(b => b.text && b.url)), 
+                online_emoji: {{ conf.online_emoji|default('')|tojson }},
+                offline_emoji: {{ conf.offline_emoji|default('')|tojson }}
+            }
+        };
+        fetch('/core/api/save_settings', {
+            method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(d)
+        }).then(async (res) => {
+            let data = {};
+            try { data = await res.json(); } catch (e) {}
+            if (data.status === 'ok') {
+                if (data.like_emoji) {
+                    document.getElementById('like_emoji').value = data.like_emoji;
+                }
+                if (data.default_member_tag) {
+                    document.getElementById('default_member_tag').value = data.default_member_tag;
+                }
+                showToast('配置已保存', 'success');
+            } else {
+                showToast(data.msg || '保存失败', 'error');
+            }
+        }).catch(() => showToast('保存失败', 'error'));
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,539 @@
+{% extends "base.html" %}
+{% from "components.html" import toast_notification, loading_spinner, feature_description %}
+{% block content %}
+{{ toast_notification() }}
+{{ loading_spinner() }}
+
+<style>
+    .modal-body input, .modal-body select, .modal-body textarea {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        color: var(--text-primary);
+    }
+    
+    .modal-body input:focus, .modal-body select:focus, .modal-body textarea:focus {
+        background: var(--bg-secondary);
+        border-color: #7c3aed;
+        color: var(--text-primary);
+        box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.25);
+    }
+    
+    .modal-body label {
+        color: var(--text-secondary);
+    }
+</style>
+
+<div class="page-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-trophy me-2"></i>群抽奖</h4>
+            <p class="mb-0 opacity-75" style="font-size: 0.85rem;">创建和管理群内抽奖活动，支持多种抽奖方式</p>
+        </div>
+        <button class="btn btn-light fw-bold" onclick="showAddModal()">
+            <i class="fa-solid fa-plus me-2"></i>创建抽奖
+        </button>
+    </div>
+</div>
+
+{% call feature_description('group_lottery') %}
+<ul>
+    <li>在群内创建限时抽奖活动，成员通过发言、签到或随机方式参与。</li>
+    <li>支持 <strong>积分抽奖</strong>、<strong>发言数量抽奖</strong>、<strong>发言排行抽奖</strong>、<strong>随机抽奖</strong>和<strong>签到抽奖</strong>（活动期间签到达到最低天数即可获得一次资格）。五种抽奖都可添加多个奖品，并分别设置中奖人数。</li>
+    <li>支持<strong>手动开奖</strong>和<strong>定时自动开奖</strong>两种方式。</li>
+    <li>创建好抽奖后，点击列表中的 <i class="fa-solid fa-bullhorn"></i> 按钮可立即将公告发送到 Telegram 群组。</li>
+    <li>开奖后自动结束本期活动；公告发送失败会保留原结果重试，网络超时可能导致当前消息分段重复。</li>
+</ul>
+{% endcall %}
+
+<div class="table-container">
+    <div class="list-section-header">
+        <i class="fa-solid fa-list text-primary"></i>抽奖列表
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-3 ps-md-4">名称</th>
+                    <th>类型</th>
+                    <th class="hide-mobile">规则</th>
+                    <th class="hide-mobile">时间</th>
+                    <th>状态</th>
+                    <th class="text-end pe-3 pe-md-4">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lottery in lotteries %}
+                <tr>
+                    <td class="ps-3 ps-md-4 list-meta-stack">
+                        <div class="fw-semibold">{{ lottery.lottery_name }}</div>
+                        <small class="text-muted list-text-preview" title="{{ (lottery.display_prizes or lottery.prize_description or '暂无奖品描述')|e }}">{{ lottery.display_prizes or lottery.prize_description or '暂无奖品描述' }}</small>
+                    </td>
+                    <td>
+                        {{ '发言数量' if lottery.lottery_type == 'message_count' else ('发言排行' if lottery.lottery_type == 'message_rank' else ('积分抽奖' if lottery.lottery_type == 'points' else ('签到抽奖' if lottery.lottery_type == 'signin' else '随机抽奖'))) }}
+                    </td>
+                    <td class="hide-mobile">
+                        {% set total = lottery.display_total if lottery.display_total is defined else lottery.top_n_winners %}
+                        {% if lottery.lottery_type == 'message_count' %}
+                        最少发言 {{ lottery.min_messages }} · 共{{ total }}人
+                        {% elif lottery.lottery_type == 'message_rank' %}
+                        前{{ total }}名（同分按用户ID升序，奖品从高到低分配）
+                        {% elif lottery.lottery_type == 'points' %}
+                        报名 {{ lottery.points_cost }} 积分 · 共{{ total }}人
+                        {% elif lottery.lottery_type == 'signin' %}
+                        至少签到 {{ lottery.min_signin_days or 1 }}天 · 共{{ total }}人
+                        {% else %}
+                        共{{ total }}人 · 本期发言且开奖时仍在群内
+                        {% endif %}
+                    </td>
+                    <td class="hide-mobile list-meta-stack">
+                        <small class="text-muted">{% if lottery.start_time %}起 {{ lottery.start_time.strftime('%m-%d %H:%M') }}{% else %}-{% endif %}</small>
+                        {% if lottery.end_time %}<small class="text-muted">止 {{ lottery.end_time.strftime('%m-%d %H:%M') }}</small>{% endif %}
+                    </td>
+                    <td>
+                        <span class="badge {{ 'bg-warning' if lottery.status == 'pending' else ('bg-success' if lottery.status == 'active' else 'bg-secondary') }}">
+                            {{ '待开始' if lottery.status == 'pending' else ('进行中' if lottery.status == 'active' else ('开奖处理中' if lottery.status == 'drawing' else ('已取消' if lottery.status == 'cancelled' else '已结束'))) }}
+                        </span>
+                        {% if lottery.id in delivery_status %}<div class="small text-muted">公告：{{ delivery_status[lottery.id] }}</div>{% endif %}
+                        {% if lottery.draw_error %}<div class="text-danger small mt-1">未开奖：{{ lottery.draw_error }}（恢复后自动重试；旧活动缺少时间需先补齐）</div>{% endif %}
+                    </td>
+                    <td class="pe-3 pe-md-4">
+                        <div class="d-flex gap-1 align-items-center justify-content-end">
+                            <button class="action-btn btn btn-sm btn-success" data-publication-id="{{ lottery.id }}" onclick="publishLottery({{ lottery.id }}, this)" {% if lottery.status in ('ended', 'drawing', 'cancelled') %}disabled title="开奖中或已结束"{% else %}title="发布公告"{% endif %}>
+                                <i class="fa-solid fa-bullhorn"></i>
+                            </button>
+                            <button class="action-btn btn btn-sm btn-primary" title="编辑" onclick="editLottery({{ lottery.id }})" {% if lottery.status in ('ended', 'drawing', 'cancelled') %}disabled{% endif %}>
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button class="action-btn btn btn-sm btn-secondary" title="复制" onclick="copyLottery({{ lottery.id }})" {% if lottery.status == 'drawing' %}disabled{% endif %}>
+                                <i class="fa-solid fa-copy"></i>
+                            </button>
+                            <button class="action-btn btn btn-sm btn-danger" title="删除" onclick="deleteLottery({{ lottery.id }})">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="list-empty-cell">
+                        <i class="fa-solid fa-inbox fa-2x mb-2 d-block opacity-50"></i>
+                        暂无抽奖活动
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal fade" id="lotteryModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa-solid fa-trophy me-2"></i><span id="modalTitle">创建抽奖</span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="lottery_id">
+                <div class="mb-3">
+                    <label class="form-label">抽奖名称</label>
+                    <input type="text" class="form-control" id="lottery_name" maxlength="255" placeholder="例如：周末抽奖">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">抽奖类型</label>
+                    <select class="form-control" id="lottery_type" onchange="toggleLotteryFields()">
+                        <option value="message_count">💬 发言数量抽奖</option>
+                        <option value="message_rank">🏆 发言排行抽奖</option>
+                        <option value="random">🎲 随机抽奖</option>
+                        <option value="points">💎 积分抽奖</option>
+                        <option value="signin">✅ 签到抽奖</option>
+                    </select>
+                </div>
+                <div class="mb-3" id="points_cost_field" style="display:none;">
+                    <label class="form-label">积分报名费用（每人每期仅一次）</label>
+                    <input type="number" class="form-control" id="points_cost" value="10" min="1" max="1000000">
+                    <div class="form-text">报名即时扣分；从有效报名者中随机开奖，无需发言。正常开奖未中奖不退款；取消活动或开奖时离群/封禁者原额退款。已有报名后规则锁定；删除未开奖活动将改为取消退款，保留流水。</div>
+                </div>
+                <div class="mb-3" id="min_messages_field">
+                    <label class="form-label">最少发言数</label>
+                    <input type="number" class="form-control" id="min_messages" value="10" min="1">
+                </div>
+                <div class="mb-3" id="min_signin_days_field" style="display:none;">
+                    <label class="form-label">最低签到天数</label>
+                    <input type="number" class="form-control" id="min_signin_days" value="1" min="1" max="100">
+                    <div class="form-text">活动期间每天最多计1次签到，达到该天数后获得一次抽奖资格。</div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label mb-0">奖品（名称 + 中奖人数）</label>
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="addPrizeRow()">添加奖品</button>
+                    </div>
+                    <div id="prize_rows"></div>
+                    <div class="form-text" id="prize_total_hint">总中奖人数：0 / 100</div>
+                    <div class="form-text" id="prize_rule_hint"></div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">自定义规则说明（可选）</label>
+                    <textarea class="form-control" id="rule_description" rows="4" maxlength="4000" placeholder="留空则按抽奖类型自动生成规则说明；填写后将显示在公告的“规则”部分"></textarea>
+                    <div class="form-text">每行显示一条规则，最多 4000 字。这里是给群成员看的补充说明，不会改变抽奖条件或开奖逻辑。</div>
+                </div>
+                <div class="border rounded p-3 mb-3">
+                    <div class="fw-semibold mb-2">展示与通知文案</div>
+                    <div class="form-text mb-2">这些内容只影响公告和后续提醒，不会改变参与资格、候选池或开奖结果。进行中的活动也可以修改。</div>
+                    <label class="form-label">参与提示（可选）</label>
+                    <textarea class="form-control mb-2" id="participation_notice" rows="2" maxlength="4000" placeholder="例如：欢迎大家参加，点击下方按钮查看排名或报名"></textarea>
+                    <label class="form-label">资格提醒（可选）</label>
+                    <textarea class="form-control mb-2" id="qualification_notice" rows="2" maxlength="4000" placeholder="例如：恭喜，你已达到本期抽奖资格"></textarea>
+                    <label class="form-label">开奖提醒（可选）</label>
+                    <textarea class="form-control" id="draw_notice" rows="2" maxlength="4000" placeholder="例如：开奖时请仍在群内，结果将在开奖后公布"></textarea>
+                </div>
+                <div class="alert alert-info small">所有方式均不要求认证。普通随机、发言抽奖仅统计本期时间窗内收到的群发言（含媒体，相册算一次）；开奖时核对当前成员身份。积分抽奖无需发言，须点击按钮付积分报名。同一人每期只中一份奖品；奖品按从上到下的顺序分配；人数不足时按此顺序分配，后面的奖品可能空缺。</div>
+                <div class="mb-3">
+                    <label class="form-label">开始时间（北京时间，必填）</label>
+                    <input type="datetime-local" class="form-control" id="start_time" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">开奖时间（北京时间，必填）</label>
+                    <input type="datetime-local" class="form-control" id="end_time" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">公告频道ID <span class="text-muted">（可选）</span></label>
+                    <input type="text" class="form-control" id="announce_channel_id" placeholder="例如：-1001234567890">
+                    <div class="form-text">填写后发布抽奖公告时会同时发送到该频道</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">状态</label>
+                    <div id="lottery_core_lock_hint" class="form-text text-warning mb-1" style="display:none;">活动进行中，仅抽奖类型和状态锁定；其他规则与奖品仍可调整。</div>
+                    <select class="form-control" id="status">
+                        <option value="pending">待开始</option>
+                        <option value="active">进行中</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveLottery()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let lotteryModal;
+const lotteriesData = JSON.parse({{ lotteries_json|tojson }});
+
+document.addEventListener('DOMContentLoaded', function() {
+    lotteryModal = new bootstrap.Modal(document.getElementById('lotteryModal'));
+});
+
+function prizeRuleHint(type) {
+    if (type === 'message_rank') return '排行抽奖：奖品从高到低分配，第一行对应排名最前的若干人。';
+    if (type === 'message_count') return '发言加权：按发言数加权、不放回抽取，抽出顺序按奖品行依次分配。';
+    if (type === 'points') return '积分抽奖：从已付款报名者中均匀不放回抽取，抽出顺序按奖品行依次分配。';
+    if (type === 'signin') return '签到抽奖：活动期间签到达到最低天数的用户均匀不放回抽取，每人最多一份。';
+    return '随机抽奖：从合格用户中均匀不放回抽取，抽出顺序按奖品行依次分配。';
+}
+
+function toggleLotteryFields() {
+    const type = document.getElementById('lottery_type').value;
+    document.getElementById('points_cost_field').style.display = type === 'points' ? 'block' : 'none';
+    document.getElementById('min_messages_field').style.display = (type === 'message_count') ? 'block' : 'none';
+    document.getElementById('min_signin_days_field').style.display = type === 'signin' ? 'block' : 'none';
+    document.getElementById('prize_rule_hint').textContent = prizeRuleHint(type);
+}
+
+function collectPrizes() {
+    return Array.from(document.querySelectorAll('#prize_rows .prize-row')).map(row => ({
+        name: row.querySelector('.prize-name').value.trim(),
+        winner_count: Number(row.querySelector('.prize-count').value)
+    }));
+}
+
+function updatePrizeTotal() {
+    const total = collectPrizes().reduce((sum, prize) => sum + (Number.isInteger(prize.winner_count) ? prize.winner_count : 0), 0);
+    const hint = document.getElementById('prize_total_hint');
+    hint.textContent = '总中奖人数：' + total + ' / 100';
+    hint.classList.toggle('text-danger', total < 1 || total > 100);
+}
+
+function addPrizeRow(prize) {
+    const wrap = document.getElementById('prize_rows');
+    if (wrap.children.length >= 100) {
+        showToast('奖品项数不能超过100', 'warning');
+        return;
+    }
+    const row = document.createElement('div');
+    row.className = 'prize-row d-flex gap-2 mb-2';
+    const name = document.createElement('input');
+    name.type = 'text';
+    name.className = 'form-control prize-name';
+    name.maxLength = 200;
+    name.placeholder = '奖品名称';
+    name.value = prize && prize.name ? prize.name : '';
+    name.addEventListener('input', updatePrizeTotal);
+    const count = document.createElement('input');
+    count.type = 'number';
+    count.className = 'form-control prize-count';
+    count.min = '1';
+    count.max = '100';
+    count.style.maxWidth = '110px';
+    count.value = prize && prize.winner_count ? prize.winner_count : 1;
+    count.addEventListener('input', updatePrizeTotal);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'btn btn-outline-secondary';
+    remove.textContent = '删除';
+    remove.addEventListener('click', function () {
+        if (wrap.children.length <= 1) {
+            showToast('至少保留一项奖品', 'warning');
+            return;
+        }
+        row.remove();
+        updatePrizeTotal();
+    });
+    row.appendChild(name);
+    row.appendChild(count);
+    row.appendChild(remove);
+    wrap.appendChild(row);
+    updatePrizeTotal();
+}
+
+function setPrizeRows(prizes) {
+    const wrap = document.getElementById('prize_rows');
+    wrap.replaceChildren();
+    (prizes && prizes.length ? prizes : [{name: '', winner_count: 1}]).forEach(addPrizeRow);
+}
+
+function showAddModal() {
+    document.getElementById('modalTitle').textContent = '创建抽奖';
+    document.getElementById('lottery_id').value = '';
+    document.getElementById('lottery_name').value = '';
+    document.getElementById('lottery_type').value = 'message_count';
+    document.getElementById('min_messages').value = '10';
+    document.getElementById('min_signin_days').value = '1';
+    document.getElementById('points_cost').value = '10';
+    document.getElementById('rule_description').value = '';
+    document.getElementById('participation_notice').value = '';
+    document.getElementById('qualification_notice').value = '';
+    document.getElementById('draw_notice').value = '';
+    document.getElementById('start_time').value = '';
+    document.getElementById('end_time').value = '';
+    document.getElementById('announce_channel_id').value = '';
+    document.getElementById('status').value = 'pending';
+    setPrizeRows([{name: '', winner_count: 1}]);
+    toggleLotteryFields();
+    setLotteryEditability(false);
+    lotteryModal.show();
+}
+
+function setLotteryEditability(locked) {
+    const coreIds = ['lottery_type', 'status'];
+    coreIds.forEach(id => { document.getElementById(id).disabled = locked; });
+    document.querySelectorAll('#prize_rows input, #prize_rows button').forEach(el => { el.disabled = locked; });
+    const hint = document.getElementById('lottery_core_lock_hint');
+    if (hint) hint.style.display = locked ? 'block' : 'none';
+}
+
+function editLottery(id) {
+    const lottery = lotteriesData.find(l => l.id === id);
+    if (!lottery) return;
+    
+    document.getElementById('modalTitle').textContent = '编辑抽奖';
+    document.getElementById('lottery_id').value = id;
+    document.getElementById('lottery_name').value = lottery.lottery_name || '';
+    document.getElementById('lottery_type').value = lottery.lottery_type || 'message_count';
+    document.getElementById('min_messages').value = lottery.min_messages || 10;
+    document.getElementById('min_signin_days').value = lottery.min_signin_days || 1;
+    document.getElementById('points_cost').value = lottery.points_cost || 10;
+    document.getElementById('rule_description').value = lottery.rule_description || '';
+    document.getElementById('participation_notice').value = lottery.participation_notice || '';
+    document.getElementById('qualification_notice').value = lottery.qualification_notice || '';
+    document.getElementById('draw_notice').value = lottery.draw_notice || '';
+    document.getElementById('start_time').value = lottery.start_time || '';
+    document.getElementById('end_time').value = lottery.end_time || '';
+    document.getElementById('announce_channel_id').value = lottery.announce_channel_id || '';
+    document.getElementById('status').value = lottery.status || 'pending';
+    setPrizeRows(lottery.prizes && lottery.prizes.length ? lottery.prizes : [{name: lottery.prize_description || '', winner_count: lottery.top_n_winners || 1}]);
+    toggleLotteryFields();
+    setLotteryEditability(lottery.status === 'active');
+    lotteryModal.show();
+}
+
+function localDateTimeValue(date) {
+    const pad = value => String(value).padStart(2, '0');
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+        'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+}
+
+function copyLottery(id) {
+    const lottery = lotteriesData.find(l => l.id === id);
+    if (!lottery) return;
+    if (lottery.status === 'drawing') {
+        showToast('当前活动正在开奖处理中，请稍后再复制', 'warning');
+        return;
+    }
+
+    const start = new Date(Date.now() + 10 * 60 * 1000);
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+    document.getElementById('modalTitle').textContent = '复制抽奖';
+    document.getElementById('lottery_id').value = '';
+    document.getElementById('lottery_name').value = (lottery.lottery_name || '未命名抽奖') + '（复制）';
+    document.getElementById('lottery_type').value = lottery.lottery_type || 'message_count';
+    document.getElementById('min_messages').value = lottery.min_messages || 10;
+    document.getElementById('min_signin_days').value = lottery.min_signin_days || 1;
+    document.getElementById('points_cost').value = lottery.points_cost || 10;
+    document.getElementById('rule_description').value = lottery.rule_description || '';
+    document.getElementById('participation_notice').value = lottery.participation_notice || '';
+    document.getElementById('qualification_notice').value = lottery.qualification_notice || '';
+    document.getElementById('draw_notice').value = lottery.draw_notice || '';
+    document.getElementById('start_time').value = localDateTimeValue(start);
+    document.getElementById('end_time').value = localDateTimeValue(end);
+    document.getElementById('announce_channel_id').value = lottery.announce_channel_id || '';
+    document.getElementById('status').value = 'pending';
+    setPrizeRows(lottery.prizes && lottery.prizes.length ? lottery.prizes : [{name: lottery.prize_description || '', winner_count: lottery.top_n_winners || 1}]);
+    toggleLotteryFields();
+    setLotteryEditability(false);
+    lotteryModal.show();
+}
+
+function saveLottery() {
+    const lotteryName = document.getElementById('lottery_name').value.trim();
+    if (!lotteryName) {
+        showToast('请输入抽奖名称', 'warning');
+        document.getElementById('lottery_name').focus();
+        return;
+    }
+
+    const start = document.getElementById('start_time').value;
+    const end = document.getElementById('end_time').value;
+    const minimum = Number(document.getElementById('min_messages').value);
+    const minSigninDays = Number(document.getElementById('min_signin_days').value);
+    const pointsCost = Number(document.getElementById('points_cost').value);
+    const prizes = collectPrizes();
+    const winners = prizes.reduce((sum, prize) => sum + (Number.isInteger(prize.winner_count) ? prize.winner_count : 0), 0);
+    if (!Number.isInteger(pointsCost) || pointsCost < 1 || pointsCost > 1000000 || !start || !end || start >= end || !Number.isInteger(minimum) || minimum < 1 || minimum > 1000000 || !Number.isInteger(minSigninDays) || minSigninDays < 1 || minSigninDays > 100 || !prizes.length || prizes.some(prize => !prize.name || !Number.isInteger(prize.winner_count) || prize.winner_count < 1 || prize.winner_count > 100) || winners < 1 || winners > 100) {
+        showToast('请填写合法起止时间；发言门槛1—1000000，签到天数1—100，奖品名称不能为空，每项人数为正整数，总人数1—100', 'warning');
+        return;
+    }
+    const data = {
+        group_id: {{ group.id }},
+        id: document.getElementById('lottery_id').value || null,
+        lottery_name: lotteryName,
+        lottery_type: document.getElementById('lottery_type').value,
+        min_messages: minimum,
+        min_signin_days: minSigninDays,
+        top_n_winners: winners,
+        points_cost: pointsCost,
+        rule_description: document.getElementById('rule_description').value.trim(),
+        participation_notice: document.getElementById('participation_notice').value.trim(),
+        qualification_notice: document.getElementById('qualification_notice').value.trim(),
+        draw_notice: document.getElementById('draw_notice').value.trim(),
+        prizes: prizes,
+        start_time: document.getElementById('start_time').value || null,
+        end_time: document.getElementById('end_time').value || null,
+        announce_channel_id: document.getElementById('announce_channel_id').value.trim(),
+        status: document.getElementById('status').value
+    };
+    
+    fetch('/core/api/save_group_lottery', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(res => res.json())
+    .then(result => {
+        if (result.status === 'ok') {
+            lotteryModal.hide();
+            showToast('保存成功！', 'success');
+            setTimeout(() => location.reload(), 800);
+        } else {
+            showToast('保存失败: ' + (result.msg || '未知错误'), 'danger');
+        }
+    })
+    .catch(err => {
+        console.error('操作失败:', err);
+        showToast('网络错误，请重试', 'danger');
+    });
+}
+
+function deleteLottery(id) {
+    showConfirm('确定要删除这个抽奖吗？积分抽奖已有报名时将取消活动并原额退款，保留流水。', function () {
+        fetch('/core/api/delete_group_lottery', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id: id})
+        })
+        .then(res => res.json())
+        .then(result => {
+            if (result.status === 'ok') {
+                showToast(result.msg || '删除成功！', 'success');
+                setTimeout(() => location.reload(), 800);
+            } else {
+                showToast('删除失败: ' + (result.msg || '未知错误'), 'danger');
+            }
+        })
+        .catch(err => {
+            console.error('操作失败:', err);
+            showToast('网络错误，请重试', 'danger');
+        });
+    }, { title: '删除抽奖', isDanger: true, confirmText: '删除' });
+}
+
+const publicationTimers = new Map();
+const publicationLabels = {idle: '发布公告', pending: '发送中…', sending: '发送中…',
+    sent: '已发布', failed: '发送失败，可重试', unknown: '送达不明，请核对群消息'};
+function publicationState(id, button, result) {
+    button.textContent = publicationLabels[result.state] || '查询失败，请刷新';
+    button.title = result.msg || button.textContent;
+    button.disabled = !['idle', 'failed'].includes(result.state);
+    button.dataset.busy = button.disabled ? '1' : '';
+    if (['pending', 'sending'].includes(result.state)) {
+        clearTimeout(publicationTimers.get(id));
+        publicationTimers.set(id, setTimeout(() => queryPublication(id, button), 1500));
+    }
+}
+async function queryPublication(id, button) {
+    try {
+        const response = await fetch(`/core/api/lottery_publication_status/${id}`);
+        const result = await response.json();
+        if (!response.ok || result.status !== 'ok') throw new Error('查询失败');
+        publicationState(id, button, result);
+    } catch (_) {
+        button.disabled = true;
+        button.textContent = '状态查询失败，请刷新';
+        button.title = '不能确认是否已发送，请刷新查询，勿重复发布';
+    }
+}
+function publishLottery(id, button) {
+    if (button.dataset.busy) return;
+    showConfirm('将公告提交后台发送，完成后显示结果。送达不明时请先核对群消息，不要重复发送。', async function () {
+        if (button.dataset.busy) return;
+        button.dataset.busy = '1';
+        button.disabled = true;
+        button.textContent = '提交中…';
+        try {
+            const response = await fetch('/core/api/publish_group_lottery', {
+                method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id})
+            });
+            const result = await response.json();
+            if (!response.ok || result.status !== 'ok') {
+                showToast(result.msg || '未能提交', 'danger');
+                await queryPublication(id, button);
+                return;
+            }
+            publicationState(id, button, result);
+            showToast(result.msg, result.state === 'sent' ? 'success' : 'info');
+        } catch (_) {
+            // The submission itself may have succeeded. Query; NEVER re-POST.
+            await queryPublication(id, button);
+        }
+    }, {title: '发布抽奖公告到群', confirmText: '发布'});
+}
+document.querySelectorAll('[data-publication-id]').forEach(button => {
+    if (button.disabled) return;
+    button.disabled = true;
+    queryPublication(Number(button.dataset.publicationId), button);
+});
+</script>
+{% endblock %}

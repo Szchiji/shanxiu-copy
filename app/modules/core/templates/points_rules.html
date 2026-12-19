@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% from "components.html" import toast_notification, loading_spinner, feature_description %}
+{% block content %}
+{{ toast_notification() }}
+{{ loading_spinner() }}
+
+<style></style>
+
+<div class="page-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-star me-2"></i>积分规则</h4>
+            <p class="mb-0 opacity-75" style="font-size: 0.85rem;">设置打卡、发言等行为的积分奖励规则</p>
+        </div>
+        <button class="btn btn-light fw-bold" onclick="showAddModal()">
+            <i class="fa-solid fa-plus me-2"></i>添加规则
+        </button>
+    </div>
+</div>
+
+{% call feature_description('points_rules') %}
+<ul>
+    <li>定义群内哪些行为可以获得积分，如：每日打卡、发言、拉人等。</li>
+    <li>每条规则可设置<strong>积分数量</strong>和<strong>每日上限</strong>，防止刷分。</li>
+    <li>规则类型支持：<code>checkin</code>（打卡）、<code>message</code>（发言）、<code>invite</code>（邀请）等。</li>
+    <li>规则可单独启用或禁用，不影响其他规则。</li>
+</ul>
+{% endcall %}
+
+<div class="table-container">
+    <div class="list-section-header">
+        <i class="fa-solid fa-list-check text-primary"></i>规则列表
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-3 ps-md-4">名称</th>
+                    <th>类型</th>
+                    <th>积分</th>
+                    <th class="hide-mobile">每日上限</th>
+                    <th>状态</th>
+                    <th class="text-end pe-3 pe-md-4">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rule in rules %}
+                <tr>
+                    <td class="ps-3 ps-md-4 fw-semibold">{{ rule.rule_name }}</td>
+                    <td><span class="badge bg-info">{{ rule.rule_type }}</span></td>
+                    <td>+{{ rule.points_amount }}</td>
+                    <td class="hide-mobile">{{ rule.max_daily_points if rule.max_daily_points else '不限' }}</td>
+                    <td>
+                        <span class="badge {{ 'bg-success' if rule.is_active else 'bg-secondary' }}">
+                            {{ '启用' if rule.is_active else '禁用' }}
+                        </span>
+                    </td>
+                    <td class="pe-3 pe-md-4">
+                        <div class="d-flex gap-1 align-items-center justify-content-end">
+                            <button class="action-btn btn btn-sm btn-primary" title="编辑"
+                                onclick="editRule({{ rule.id }}, {{ rule.rule_name|tojson|forceescape }}, {{ rule.rule_type|tojson|forceescape }}, {{ rule.points_amount }}, {{ 'true' if rule.is_active else 'false' }}, {{ rule.max_daily_points or 'null' }})">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button class="action-btn btn btn-sm btn-danger" title="删除" onclick="deleteRule({{ rule.id }})">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="list-empty-cell">
+                        <i class="fa-solid fa-inbox fa-2x mb-2 d-block opacity-50"></i>
+                        暂无积分规则
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal fade" id="ruleModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa-solid fa-star me-2"></i><span id="modalTitle">添加规则</span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="rule_id">
+                <div class="mb-3">
+                    <label class="form-label">规则名称</label>
+                    <input type="text" class="form-control" id="rule_name" placeholder="例如：每日签到">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">规则类型</label>
+                    <select class="form-control" id="rule_type">
+                        <option value="checkin">签到</option>
+                        <option value="message">发言</option>
+                        <option value="share">转发消息</option>
+                        <option value="other">其他（手动授予）</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">积分数量</label>
+                    <input type="number" class="form-control" id="points_amount" value="1">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">每日上限 <small class="text-muted">（留空表示不限制）</small></label>
+                    <input type="number" class="form-control" id="max_daily_points" placeholder="例如：50，表示每人每天最多获得50积分">
+                    <div class="form-text">仅对「发言」和「转发消息」类型规则有效，防止刷屏滥用积分。</div>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="is_active" checked>
+                    <label class="form-check-label">启用规则</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="saveRule()">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let ruleModal;
+
+document.addEventListener('DOMContentLoaded', function() {
+    ruleModal = new bootstrap.Modal(document.getElementById('ruleModal'));
+});
+
+function showAddModal() {
+    document.getElementById('modalTitle').textContent = '添加规则';
+    document.getElementById('rule_id').value = '';
+    document.getElementById('rule_name').value = '';
+    document.getElementById('rule_type').value = 'checkin';
+    document.getElementById('points_amount').value = '1';
+    document.getElementById('max_daily_points').value = '';
+    document.getElementById('is_active').checked = true;
+    ruleModal.show();
+}
+
+function editRule(id, name, type, points, active, maxDaily) {
+    document.getElementById('modalTitle').textContent = '编辑规则';
+    document.getElementById('rule_id').value = id;
+    document.getElementById('rule_name').value = name;
+    document.getElementById('rule_type').value = type;
+    document.getElementById('points_amount').value = points;
+    document.getElementById('max_daily_points').value = maxDaily || '';
+    document.getElementById('is_active').checked = active;
+    ruleModal.show();
+}
+
+function saveRule() {
+    const maxDailyRaw = document.getElementById('max_daily_points').value;
+    const maxDailyParsed = parseInt(maxDailyRaw, 10);
+    const data = {
+        group_id: {{ group.id }},
+        id: document.getElementById('rule_id').value || null,
+        rule_name: document.getElementById('rule_name').value,
+        rule_type: document.getElementById('rule_type').value,
+        points_amount: parseInt(document.getElementById('points_amount').value) || 1,
+        max_daily_points: (!maxDailyRaw || isNaN(maxDailyParsed) || maxDailyParsed <= 0) ? null : maxDailyParsed,
+        is_active: document.getElementById('is_active').checked
+    };
+    
+    fetch('/core/api/save_points_rule', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(res => res.json())
+    .then(result => {
+        if (result.status === 'ok') {
+            ruleModal.hide();
+            showToast('保存成功！', 'success');
+            setTimeout(() => location.reload(), 800);
+        } else {
+            showToast('保存失败: ' + (result.msg || '未知错误'), 'danger');
+        }
+    })
+    .catch(err => {
+        console.error('操作失败:', err);
+        showToast('网络错误，请重试', 'danger');
+    });
+}
+
+function deleteRule(id) {
+    showConfirm('确定要删除这条规则吗？', function () {
+        fetch('/core/api/delete_points_rule', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id: id})
+        })
+        .then(res => res.json())
+        .then(result => {
+            if (result.status === 'ok') {
+                showToast('删除成功！', 'success');
+                setTimeout(() => location.reload(), 800);
+            } else {
+                showToast('删除失败: ' + (result.msg || '未知错误'), 'danger');
+            }
+        })
+        .catch(err => {
+            console.error('操作失败:', err);
+            showToast('网络错误，请重试', 'danger');
+        });
+    }, { title: '删除规则', isDanger: true, confirmText: '删除' });
+}
+</script>
+{% endblock %}
