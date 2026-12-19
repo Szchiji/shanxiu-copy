@@ -84,6 +84,7 @@ global_flask_app = None  # 🆕 新增：持有 Flask App 实例
 _lottery_query_last_seen = {}
 LOTTERY_QUERY_COOLDOWN = 5
 BUILTIN_MINIAPP_START_PAYLOAD = 'shanxiu_miniapp'
+BUILTIN_YYCJ_ADMIN_START_PAYLOAD = 'yycj_admin'
 
 
 def _configured_builtin_miniapp_url():
@@ -105,6 +106,15 @@ def _configured_builtin_miniapp_url():
         if parsed.scheme.lower() == 'https' and parsed.netloc:
             return f'https://{parsed.netloc}/app/go.html'
     return None
+
+
+def _configured_builtin_yycj_admin_url():
+    """Return the original admin workspace URL on the configured Mini App origin."""
+    miniapp_url = _configured_builtin_miniapp_url()
+    if not miniapp_url:
+        return None
+    parsed = urlparse(miniapp_url)
+    return f'https://{parsed.netloc}/app/desk.html' if parsed.netloc else None
 
 
 async def _builtin_miniapp_private_start_url():
@@ -1801,6 +1811,21 @@ def page_business_admin(gid):
         group=group,
         fields=get_group_fields(group),
     )
+
+@core_bp.route('/group/<int:gid>/yycj_admin')
+def page_yycj_admin(gid):
+    """Launch the original YYCJ admin workspace inside Telegram WebApp."""
+    if not session.get('logged_in'):
+        return redirect('/core')
+    group = get_group_or_403(gid)
+    if group.type == 'channel':
+        abort(404)
+    session['current_group_id'] = gid
+    bot = getattr(global_ptb_app, 'bot', None) if global_ptb_app else None
+    username = getattr(bot, 'username', None)
+    if not isinstance(username, str) or not re.fullmatch(r'[A-Za-z0-9_]{5,32}', username):
+        return Response('当前无法获取主机器人入口，请稍后重试。', status=503, mimetype='text/plain')
+    return redirect(f'https://t.me/{username}?start=yycj_admin')
 
 @core_bp.route('/group/<int:gid>/members')
 def page_group_members(gid):
@@ -17002,6 +17027,17 @@ async def cmd_start(update: Update, context):
                 '点击下方按钮，在私聊中打开 Shanxiu 内置小程序。',
                 reply_markup=miniapp_markup
             )
+        return
+
+    if start_param == BUILTIN_YYCJ_ADMIN_START_PAYLOAD:
+        admin_url = _configured_builtin_yycj_admin_url()
+        if not admin_url:
+            await update.message.reply_text('YYCJ 管理台暂未配置可公开访问的 HTTPS 地址。')
+        else:
+            admin_markup = InlineKeyboardMarkup([[
+                InlineKeyboardButton('打开 YYCJ 管理后台', web_app=WebAppInfo(url=admin_url))
+            ]])
+            await update.message.reply_text('点击下方按钮，在 Telegram 内打开 YYCJ 运营台。', reply_markup=admin_markup)
         return
 
     # Determine if the user is an authorized admin (global or clone-specific)

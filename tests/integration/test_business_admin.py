@@ -1,4 +1,5 @@
 from datetime import datetime, date
+from types import SimpleNamespace
 from uuid import uuid4
 
 from app.models import (
@@ -94,9 +95,14 @@ def test_business_admin_overview_returns_separate_daily_stats(client, db):
         f'/core/api/business_admin/overview?group_id={group.id}&date=2026-12-20'
     )
     data = response.get_json()
+    page_text = page.get_data(as_text=True)
 
     assert page.status_code == 200
-    assert '上架（添加认证用户）' in page.get_data(as_text=True)
+    assert 'YYCJ 运营台' in page_text
+    assert f'/core/group/{group.id}/yycj_admin' in page_text
+    assert f'/core/group/{group.id}/business_admin' in page_text
+    assert '签到与营业' in page_text
+    assert '上架（添加认证用户）' in page_text
     assert response.status_code == 200
     assert data['status'] == 'ok'
     assert data['summary'] == {
@@ -119,6 +125,23 @@ def test_business_admin_enforces_clone_scope(client, db):
     assert client.get(
         f'/core/api/business_admin/overview?group_id={other.id}'
     ).status_code == 403
+
+
+def test_yycj_admin_sidebar_entry_redirects_to_telegram_deep_link(client, db, monkeypatch):
+    from app.modules.core import routes as core_routes
+
+    group = _group(db)
+    _login(client)
+    monkeypatch.setattr(
+        core_routes,
+        'global_ptb_app',
+        SimpleNamespace(bot=SimpleNamespace(username='shanxiu_test_bot')),
+    )
+
+    response = client.get(f'/core/group/{group.id}/yycj_admin')
+
+    assert response.status_code == 302
+    assert response.location == 'https://t.me/shanxiu_test_bot?start=yycj_admin'
 
 
 def test_publish_create_only_does_not_overwrite_existing_certified_user(client, db):

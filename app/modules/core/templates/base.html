@@ -1379,7 +1379,7 @@
                         {# ── Group-only navigation ── #}
 
                         <!-- User Management (accordion) -->
-                        {% set grp_users_active = page in ['users', 'group_members', 'fields', 'settings', 'business_admin'] %}
+                        {% set grp_users_active = page in ['users', 'group_members', 'fields', 'settings', 'business_admin', 'yycj_admin'] %}
                         <li class="nav-item">
                             <button class="sidebar-group-toggle {% if grp_users_active %}active-group{% endif %}"
                                     type="button"
@@ -1393,7 +1393,8 @@
                             <div class="collapse{% if grp_users_active %} show{% endif %}" id="sg_users">
                                 <ul class="nav flex-column sidebar-submenu">
                                     <li><a href="/core/group/{{ current_group.id }}/users" class="nav-link {% if page == 'users' %}active{% endif %}"><i class="fa-solid fa-users"></i> 认证用户</a></li>
-                                    <li><a href="/core/group/{{ current_group.id }}/business_admin" class="nav-link {% if page == 'business_admin' %}active{% endif %}"><i class="fa-solid fa-store"></i> YYCJ 运营台</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/yycj_admin" class="nav-link"><i class="fa-solid fa-store"></i> YYCJ 运营台</a></li>
+                                    <li><a href="/core/group/{{ current_group.id }}/business_admin" class="nav-link {% if page == 'business_admin' %}active{% endif %}"><i class="fa-solid fa-clock"></i> 签到与营业</a></li>
                                     <li><a href="/core/group/{{ current_group.id }}/members" class="nav-link {% if page == 'group_members' %}active{% endif %}"><i class="fa-solid fa-user-group"></i> 群成员列表</a></li>
                                     <li><a href="/core/group/{{ current_group.id }}/fields" class="nav-link {% if page == 'fields' %}active{% endif %}"><i class="fa-solid fa-list-check"></i> 资料字段</a></li>
                                     <li><a href="/core/group/{{ current_group.id }}/settings" class="nav-link {% if page == 'settings' %}active{% endif %}"><i class="fa-solid fa-sliders"></i> 功能配置</a></li>

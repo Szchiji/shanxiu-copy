@@ -142,3 +142,40 @@ def test_yycj_start_deep_link_is_separated_from_shanxiu_start(monkeypatch):
     assert _is_yycj_start("/start s_123e4567-e89b-12d3-a456-426614174000")
     assert not _is_yycj_start("/start")
     assert not _is_yycj_start("/start admin_login_token")
+
+
+def test_configured_yycj_admin_url_targets_original_workspace(monkeypatch):
+    from app.modules.core import routes as core_routes
+
+    monkeypatch.setenv("YYCJ_ENABLED", "1")
+    monkeypatch.setenv("WEBAPP_URL", "https://shanxiu.example/app/")
+
+    assert core_routes._configured_builtin_yycj_admin_url() == "https://shanxiu.example/app/desk.html"
+
+
+@pytest.mark.asyncio
+async def test_yycj_admin_start_payload_uses_core_start_handler(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from app.modules.core import routes as core_routes
+
+    monkeypatch.setattr(core_routes, "_configured_builtin_yycj_admin_url", lambda: "https://shanxiu.example/app/desk.html")
+    monkeypatch.setattr(core_routes, "global_flask_app", None)
+    message = SimpleNamespace(
+        reply_text=AsyncMock(),
+    )
+    user = SimpleNamespace(id=42, username="test_admin", first_name="Test", last_name="Admin")
+    chat = SimpleNamespace(id=42, type="private")
+    update = SimpleNamespace(
+        message=message,
+        effective_user=user,
+        effective_chat=chat,
+    )
+    context = SimpleNamespace(args=["yycj_admin"], application=SimpleNamespace(bot_data={}))
+
+    await core_routes.cmd_start(update, context)
+
+    message.reply_text.assert_awaited_once()
+    reply_markup = message.reply_text.await_args.kwargs["reply_markup"]
+    button = reply_markup.inline_keyboard[0][0]
+    assert button.web_app.url == "https://shanxiu.example/app/desk.html"
