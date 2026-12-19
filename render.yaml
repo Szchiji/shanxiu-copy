@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: shanxiu-yjc-integrated
+    runtime: python
+    plan: free
+    region: oregon
+    branch: main
+    autoDeploy: true
+    buildCommand: pip install -r requirements.txt
+    startCommand: python run.py
+    envVars:
+      # Keep credentials out of the public repository; supply on first Blueprint sync.
+      - key: TG_BOT_TOKEN
+        sync: false
+      - key: ADMIN_ID
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      # Reuse the existing Render Postgres resource in this workspace.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: shanxiu-yjc-db
+          property: connectionString
+      # Resolve the generated HTTPS hostname rather than hard-coding a service URL.
+      - key: PUBLIC_BASE_URL
+        fromService:
+          name: shanxiu-yjc-integrated
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      # Existing app code uses this variable to enable HTTPS cookies and Bot webhooks.
+      - key: RAILWAY_PUBLIC_DOMAIN
+        fromService:
+          name: shanxiu-yjc-integrated
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
