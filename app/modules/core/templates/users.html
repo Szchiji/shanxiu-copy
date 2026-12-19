@@ -347,6 +347,9 @@
                             <button class="action-btn btn btn-sm btn-warning text-white" onclick="pushUser({{ user.id }})" title="推送">
                                 <i class="fa-solid fa-bell"></i>
                             </button>
+                            <a class="action-btn btn btn-sm btn-success text-white" href="/core/group/{{ group.id }}/yycj_admin?target_user_id={{ user.tg_id }}" target="_blank" rel="noopener noreferrer" title="上传到小程序并免审核直发" aria-label="为此认证用户上传资料到小程序并免审核直发">
+                                <i class="fa-solid fa-cloud-arrow-up"></i><span class="ms-1">小程序上架</span>
+                            </a>
                             <button class="action-btn btn btn-sm btn-primary" data-id="{{ user.id }}" data-tgid="{{ user.tg_id }}" data-profile='{{ user.profile_data|default('{}')|forceescape }}' data-tags='{{ user.member_tag_list|tojson }}' data-expiration="{{ user.expiration_date.strftime('%Y-%m-%dT%H:%M') if user.expiration_date else '' }}" onclick="openEdit(this)" title="编辑">
                                 <i class="fa-solid fa-pen"></i>
                             </button>

@@ -144,6 +144,34 @@ def test_yycj_admin_sidebar_entry_redirects_to_telegram_deep_link(client, db, mo
     assert response.location == 'https://t.me/shanxiu_test_bot?start=yycj_admin'
 
 
+def test_certified_user_row_opens_preselected_yycj_proxy_form(client, db, monkeypatch):
+    from app.modules.core import routes as core_routes
+
+    group = _group(db)
+    user = GroupUser(group_id=group.id, tg_id=734567, profile_data='{}', member_tags='[]')
+    db.session.add(user)
+    db.session.commit()
+    _login(client)
+    monkeypatch.setattr(
+        core_routes,
+        'global_ptb_app',
+        SimpleNamespace(bot=SimpleNamespace(username='shanxiu_test_bot')),
+    )
+
+    page = client.get(f'/core/group/{group.id}/users')
+    assert page.status_code == 200
+    assert f'/core/group/{group.id}/yycj_admin?target_user_id={user.tg_id}' in page.get_data(as_text=True)
+
+    response = client.get(
+        f'/core/group/{group.id}/yycj_admin?target_user_id={user.tg_id}'
+    )
+    assert response.status_code == 302
+    assert response.location == 'https://t.me/shanxiu_test_bot?start=yycj_admin_734567'
+    assert client.get(
+        f'/core/group/{group.id}/yycj_admin?target_user_id=999999'
+    ).status_code == 404
+
+
 def test_publish_create_only_does_not_overwrite_existing_certified_user(client, db):
     group = _group(db)
     user = GroupUser(

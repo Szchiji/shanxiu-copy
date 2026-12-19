@@ -1821,11 +1821,22 @@ def page_yycj_admin(gid):
     if group.type == 'channel':
         abort(404)
     session['current_group_id'] = gid
+    target_user_id = request.args.get('target_user_id', '').strip()
+    start_payload = BUILTIN_YYCJ_ADMIN_START_PAYLOAD
+    if target_user_id:
+        if not re.fullmatch(r'[1-9]\d{0,19}', target_user_id):
+            abort(404)
+        certified_user = GroupUser.query.filter_by(
+            group_id=gid, tg_id=int(target_user_id)
+        ).first()
+        if not certified_user:
+            abort(404)
+        start_payload = f'{BUILTIN_YYCJ_ADMIN_START_PAYLOAD}_{certified_user.tg_id}'
     bot = getattr(global_ptb_app, 'bot', None) if global_ptb_app else None
     username = getattr(bot, 'username', None)
     if not isinstance(username, str) or not re.fullmatch(r'[A-Za-z0-9_]{5,32}', username):
         return Response('当前无法获取主机器人入口，请稍后重试。', status=503, mimetype='text/plain')
-    return redirect(f'https://t.me/{username}?start=yycj_admin')
+    return redirect(f'https://t.me/{username}?start={start_payload}')
 
 @core_bp.route('/group/<int:gid>/members')
 def page_group_members(gid):
@@ -17029,11 +17040,21 @@ async def cmd_start(update: Update, context):
             )
         return
 
-    if start_param == BUILTIN_YYCJ_ADMIN_START_PAYLOAD:
+    target_prefix = f'{BUILTIN_YYCJ_ADMIN_START_PAYLOAD}_'
+    target_match = re.fullmatch(
+        re.escape(target_prefix) + r'([1-9]\d{0,19})', start_param
+    )
+    if start_param.startswith(target_prefix) and not target_match:
+        await update.message.reply_text('此上架入口无效，请从认证用户列表重新打开。')
+        return
+
+    if start_param == BUILTIN_YYCJ_ADMIN_START_PAYLOAD or target_match:
         admin_url = _configured_builtin_yycj_admin_url()
         if not admin_url:
             await update.message.reply_text('YYCJ 管理台暂未配置可公开访问的 HTTPS 地址。')
         else:
+            if target_match:
+                admin_url += '?' + urlencode({'target_user_id': target_match.group(1)})
             admin_markup = InlineKeyboardMarkup([[
                 InlineKeyboardButton('打开 YYCJ 管理后台', web_app=WebAppInfo(url=admin_url))
             ]])

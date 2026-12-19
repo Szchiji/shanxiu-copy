@@ -1,5 +1,6 @@
 import os
 import sys
+from pathlib import Path
 
 import pytest
 from flask import Flask
@@ -179,3 +180,39 @@ async def test_yycj_admin_start_payload_uses_core_start_handler(monkeypatch):
     reply_markup = message.reply_text.await_args.kwargs["reply_markup"]
     button = reply_markup.inline_keyboard[0][0]
     assert button.web_app.url == "https://shanxiu.example/app/desk.html"
+
+
+@pytest.mark.asyncio
+async def test_yycj_target_user_start_payload_prefills_admin_proxy_form(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+    from app.modules.core import routes as core_routes
+
+    monkeypatch.setattr(core_routes, "_configured_builtin_yycj_admin_url", lambda: "https://shanxiu.example/app/desk.html")
+    monkeypatch.setattr(core_routes, "global_flask_app", None)
+    message = SimpleNamespace(reply_text=AsyncMock())
+    user = SimpleNamespace(id=42, username="test_admin", first_name="Test", last_name="Admin")
+    chat = SimpleNamespace(id=42, type="private")
+    update = SimpleNamespace(message=message, effective_user=user, effective_chat=chat)
+    context = SimpleNamespace(args=["yycj_admin_734567"], application=SimpleNamespace(bot_data={}))
+
+    await core_routes.cmd_start(update, context)
+
+    reply_markup = message.reply_text.await_args.kwargs["reply_markup"]
+    button = reply_markup.inline_keyboard[0][0]
+    assert button.web_app.url == "https://shanxiu.example/app/desk.html?target_user_id=734567"
+
+
+def test_targeted_yycj_deep_link_opens_proxy_editor_without_changing_user_submission_flow():
+    root = Path(__file__).resolve().parents[2]
+    workspace = (root / "app/modules/yycj/runtime/miniapp/workspace.js").read_text()
+    desk = (root / "app/modules/yycj/runtime/miniapp/desk.html").read_text()
+    proxy = (root / "app/modules/yycj/runtime/miniapp/admin-proxy.js").read_text()
+    user_publish = (root / "app/modules/yycj/runtime/miniapp/publish-ui.js").read_text()
+
+    assert "get('target_user_id')" in workspace
+    assert "route(proxyTarget?'review':'overview',proxyTarget?'listings':undefined)" in workspace
+    assert "workspaceProxyDetails" in workspace and "proxyUid" in workspace
+    assert "workspace.js?v=20261220a" in desk
+    assert "/api/admin/listings/proxy" in proxy
+    assert "/api/posts" in user_publish
